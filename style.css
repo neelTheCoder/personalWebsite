@@ -623,6 +623,11 @@ a:hover { color: var(--color-primary); }
   letter-spacing: 0.03em;
 }
 
+.quote-attr a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ─── TASTE PAGE ─────────────────────────────────────────────────────── */
 .taste-content {
   max-width: var(--content-default);
