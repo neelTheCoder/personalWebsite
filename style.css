@@ -623,7 +623,9 @@ a:hover { color: var(--color-primary); }
   letter-spacing: 0.03em;
 }
 
-.quote-attr a {
+.quote-attr a,
+.home-tagline a,
+.pursuit-bullets a {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
