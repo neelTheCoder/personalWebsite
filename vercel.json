@@ -21,9 +21,15 @@
       ]
     },
     {
-      "source": "/fogline/data/tiles/(.*)",
+      "source": "/fogline/(js|vendor|data)/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=604800" }
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/fogline/(app.css|icon.svg|icon-32.png|icon-180.png)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     }
   ],
@@ -42,8 +48,8 @@
   "functions": {
     "api/fogline-live.mjs": {
       "includeFiles": "{fogline/data/network.json,fogline/data/buses.json,api/_fogline/ids.json}",
-      "maxDuration": 30
+      "maxDuration": 60
     },
-    "api/fogline-feed.mjs": { "maxDuration": 15 }
+    "api/fogline-feed.mjs": { "maxDuration": 60 }
   }
 }

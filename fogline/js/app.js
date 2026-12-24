@@ -1,14 +1,16 @@
-import * as THREE from '../vendor/three.module.min.js';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js';
-import { Graph, plan, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js';
-import { World, EX, cap } from './world.js';
-import { PLACES, CITIES, HOODS } from './places.js';
+import * as THREE from '../vendor/three.js?v=c3abf8df17';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=c3abf8df17';
+import { Graph, plan, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=c3abf8df17';
+import { World, EX, cap } from './world.js?v=c3abf8df17';
+import { PLACES, CITIES, HOODS } from './places.js?v=c3abf8df17';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fogline.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const phone = () => innerWidth <= 820, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const world = new World($('map'), innerWidth <= 820 || /Mobi/.test(navigator.userAgent));
-const S = { live: true, rate: 1, epoch: Date.now(), base: 0, day: [], bday: [], on: store.get('layers', { BART: true, Muni: true, Caltrain: true, bus: false }), only: null, view: { k: 'home' }, hist: [], follow: null, saved: store.get('saved', ['BART|Embarcadero', 'Caltrain|Millbrae']), feed: null, trail: null };
+const world = new World($('map'), innerWidth <= 820 || /Mobi/.test(navigator.userAgent)); world.calm = calm;
+const { get, file, work, net: netFile, region } = window.fogline, json = f => get(f).then(r => r.json());        // from start.js, which began the downloads
+const yaw0 = world.view.yaw;
+const S = { live: true, rate: 1, epoch: Date.now(), base: 0, day: [], bday: [], sys: 'BART', all: false, on: { bus: store.get('bus', false) }, only: null, view: { k: 'home' }, hist: [], follow: null, saved: store.get('saved', []), feed: null, trail: null };
 let net, buses, graph, graphB, idx, idxB, corners;
 
 // ---------- time
@@ -31,6 +33,14 @@ function loadDay() {
 function index(n, trips) { const o = n.stations.map(() => []); for (const t of trips) for (let j = 0; j < t.n; j++) o[t.station(j)].push([t, j]); return o; }
 const all = () => S.on.bus || S.view.k === 'plan' ? S.day.concat(S.bday) : S.day;
 
+// ---------- which system is on the map
+const HOME = { BART: 'Embarcadero', Caltrain: 'San Francisco', Muni: 'Powell' };
+const wide = () => S.all || S.view.k === 'plan' || S.view.k === 'reach' || !!S.view.trip, shows = a => a === S.sys || wide();
+const VIEW = { BART: () => phone() ? { x: 500, z: -1500, dist: 4300, pitch: .74, yaw: yaw0 } : { x: 100, z: -1300, dist: 4700, pitch: .74, yaw: yaw0 }, Muni: () => ({ x: -1500, z: 500, dist: phone() ? 8600 : 7600, pitch: .82, yaw: yaw0 }), Caltrain: () => phone() ? { x: 8200, z: 15600, dist: 50000, pitch: .9, yaw: .7 } : { x: 21000, z: 21500, dist: 62000, pitch: .95, yaw: .1 } };
+function setSys(a, move) { const was = S.sys; S.sys = a; if (was !== a) S.only = null; cars(was !== a); if (move) { Object.assign(world.goal, VIEW[a]()); restYaw = world.goal.yaw; } }
+let restYaw = yaw0;
+function cars(roll) { for (const b of $('cars').children) { const on = b.dataset.do === 'sys:' + S.sys; b.setAttribute('aria-pressed', on); b.classList.toggle('roll', on && !!roll); } }
+
 // ---------- small pieces of markup
 const CODE = { BRed: 'R', BYellow: 'Y', BGreen: 'G', BBlue: 'B', BOrange: 'O', BOAK: 'OAK', CLocal: 'Local', CLimited: 'Limited', CExpress: 'Express', 'CSouth County': 'South Co.' };
 const code = r => CODE[r.id] || r.s;
@@ -49,14 +59,14 @@ function back() {
   S.pick = null; S.view = S.hist.pop() || { k: 'home' }; if (S.view.k !== 'train') S.follow = null; if (was.k === 'menu' || S.view.k === 'home') { S.only = null; }
   paint(true); if (was.k === 'time' && S.view.k === 'plan') { S.view.at = S.live ? null : S.t; solve(); }
 }
-function home() { S.hist = []; S.follow = null; S.only = null; S.pick = null; S.view = { k: 'home' }; paint(true); }
+function home() { if (S.view.k === 'home' && !S.pick) { S.only = null; return paint(true); } S.hist = []; S.follow = null; S.only = null; S.pick = null; S.view = { k: 'home' }; paint(true); }
 let last = '', lastH = '';
 function paint(fresh) {
   const v = S.view, h = VIEWS[v.k](v), hd = v.k === 'home' && !S.pick ? '' : head(S.pick ? { k: 'pick' } : v);
   if (hd !== lastH || fresh) lastH = $('head1').innerHTML = hd;
   if (h !== last || fresh) { const p = $('body'), sc = $('scroll'), y = sc.scrollTop, f = document.activeElement?.closest?.('#body') && document.activeElement.dataset.do; last = p.innerHTML = h; sc.scrollTop = fresh ? 0 : y; if (f) p.querySelector(`[data-do="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); }
   if (!fresh) return; const searching = !$('hits').hidden;
-  $('find').hidden = !(v.k === 'home' || S.pick); $('body').hidden = searching; $('time').hidden = searching || !(v.k === 'time' || v.k === 'reach'); $('speed').hidden = v.k !== 'time' || !!v.trip; $('dates').hidden = v.k !== 'time'; marks(); rest();
+  $('cars').hidden = searching || v.k !== 'home' || !!S.pick; $('find').hidden = !(v.k === 'home' || S.pick); $('body').hidden = searching; $('time').hidden = searching || !(v.k === 'time' || v.k === 'reach'); $('speed').hidden = v.k !== 'time' || !!v.trip; $('dates').hidden = v.k !== 'time'; marks(); rest();
 }
 const ICON = { back: '<path d="m14.5 5-7 7 7 7"/>', star: '<path d="m12 4 2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4l-5 2.7 1.1-5.5L4 9.8l5.6-.7z"/>', swap: '<path d="M8 5v13m-3.5-3.5L8 18l3.5-3.5M16 19V6m-3.5 3.5L16 6l3.5 3.5"/>' }, svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 function head(v) {
@@ -72,11 +82,14 @@ function departures(n, i, max = 3) {
   return out.sort((a, b) => a.dir - b.dir || a.next[0][0] - b.next[0][0]).map(g => ({ ...g, next: g.next.slice(0, max) }));
 }
 const lateTag = (t, j) => !t.dl ? '' : t.dl[j] > 90 ? `<span class="late">${Math.round(t.dl[j] / 60)} min late</span>` : t.live ? 'on time' : '';
-const when = d => d - S.t < 45 ? '<b>Now</b>' : `<b>${Math.max(1, mins(d - S.t))}</b> min`;
-const depRow = (g, full) => { const [d, t, j] = g.next[0], late = t.dl && t.dl[j] > 90, sub = full ? [late && lateTag(t, j), d === g.last[0] ? 'last one tonight' : g.last[0] - S.t < 7200 && `last ${hm(g.last[0])}`].filter(Boolean).join(', ') : ''; return `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span>${sub ? `<small>${sub}</small>` : ''}</span><span class="m">${when(d)}<i>${g.next[1] ? mins(g.next[1][0] - S.t) : ''}</i></span></button>`; };
+const when = d => d - S.t < 45 ? '<b>Now</b>' : d - S.t > 5400 ? `<b>${short(d)}</b>` : `<b>${Math.max(1, mins(d - S.t))}</b> min`;
+const depRow = (g, full) => { const [d, t, j] = g.next[0], late = t.dl && t.dl[j] > 90, sub = full ? [late && lateTag(t, j), d === g.last[0] ? 'last one tonight' : g.last[0] - S.t < 7200 && `last ${hm(g.last[0])}`].filter(Boolean).join(', ') : ''; return `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span>${sub ? `<small>${sub}</small>` : ''}</span><span class="m">${when(d)}${t.route.a === 'Caltrain' ? '' : `<i>${g.next[1] ? mins(g.next[1][0] - S.t) : ''}</i>`}</span></button>`; };
 const calRows = g => g.next.map(([d, t, j]) => `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span><small>Train ${esc(t.no)}${t.dl && t.dl[j] > 90 ? ', ' + lateTag(t, j) : ''}${d === g.last[0] ? ', last one tonight' : ''}</small></span><span class="m">${d - S.t < 3600 ? when(d) : `<b>${short(d)}</b>`}</span></button>`).join('');
 const isLive = a => S.live && S.feed?.feeds?.[a]?.ok, srcLine = A => { const on = A.filter(isLive); return `<p class="src ${on.length ? 'on' : ''}">${on.length === A.length ? 'Live' : on.length ? `Live for ${on.join(' and ')}, timetable for the rest` : S.live ? 'Timetable, not live' : 'Timetable'}</p>`; };
-const here = () => S.here ? graph.near(S.here.x, S.here.z, 40000).filter((q, i, L) => i < 9 && L.findIndex(p => p.n.a === q.n.a && p.n.n === q.n.n) === i).slice(0, 3).map(q => ({ i: q.n.i, d: q.d })) : S.saved.map(k => { const [a, m] = k.split('|'); return { i: net.stations.findIndex(s => s.a === a && s.n === m) }; }).filter(q => q.i >= 0);
+const here = () => {
+  if (S.here) return graph.near(S.here.x, S.here.z, 90000).filter(q => q.n.a === S.sys).filter((q, i, L) => L.findIndex(p => p.n.n === q.n.n) === i).slice(0, 2).map(q => ({ i: q.n.i, d: q.d }));
+  const mine = S.saved.map(k => k.split('|')).filter(([a]) => a === S.sys); return (mine.length ? mine : [[S.sys, HOME[S.sys]]]).map(([a, m]) => ({ i: net.stations.findIndex(s => s.a === a && s.n === m) })).filter(q => q.i >= 0);
+};
 const isSaved = s => S.saved.includes(s.a + '|' + s.n);
 function sourceNote() {
   const F = S.day.notes || {}; if (S.feed && S.live) { const off = Object.entries(S.feed.feeds || {}).filter(([, v]) => !v.ok).map(([k]) => k); return off.length ? `Live, except ${off.join(' and ')}, which ${off.length > 1 ? 'run' : 'runs'} on the timetable right now.` : 'Live from BART and 511.org.'; }
@@ -86,7 +99,7 @@ function sourceNote() {
 const VIEWS = {
   home() {
     const L = here(), A = [...new Set(L.map(q => net.stations[q.i].a))];
-    return L.map(({ i, d }) => { const s = net.stations[i], g = departures(net, i, 2).sort((a, b) => a.next[0][0] - b.next[0][0]); return `<section class="stop"><button data-do="station:r${i}"><b>${esc(nice(s))}</b><small>${s.a}${d != null ? `, ${dur(Math.max(60, walkTime(d)))} walk` : ''}</small></button>${g.length ? g.slice(0, 3).map(q => depRow(q)).join('') : '<p class="mute">No more trains tonight</p>'}</section>`; }).join('') + (L.length ? srcLine(A) : '<p class="mute" style="padding:10px 0">Search for a station and tap its star to keep it here.</p>');
+    return L.map(({ i, d }, k) => { const s = net.stations[i], g = departures(net, i, s.a === 'Caltrain' ? 4 : 2).sort((a, b) => a.next[0][0] - b.next[0][0]); return `<section class="stop"><button data-do="station:r${i}"><b>${esc(nice(s))}</b>${d != null && d < 6000 ? `<small>${dur(Math.max(60, walkTime(d)))} walk</small>` : ''}</button>${g.length ? (s.a === 'Caltrain' ? g.flatMap(q => q.next).sort((a, b) => a[0] - b[0]) : g.map(q => q.next)).slice(0, k ? 2 : 4).map(q => depRow({ next: s.a === 'Caltrain' ? [q] : q })).join('') : '<p class="mute">No more trains tonight</p>'}</section>`; }).join('') + srcLine(A.length ? A : [S.sys]);
   },
   station({ n, i }) {
     const s = n.stations[i], G = departures(n, i), id = (n === net ? 'r' : 'b') + i, near = (graphB || graph).near(s.x, s.z, 320).filter(q => !(q.n.net === n && q.n.i === i) && (q.n.net === net || S.on.bus)).slice(0, 3);
@@ -117,8 +130,8 @@ const VIEWS = {
   reach(v) { return `<p><b>${v.res.n} stations</b> within ${v.mins} minutes of <b>${esc(v.p.n)}</b>, walking included.</p><div class="seg" style="margin-bottom:14px">${[15, 30, 45, 60].map(m => `<button data-do="mins:${m}" aria-pressed="${m === v.mins}" style="flex:1">${m}</button>`).join('')}</div>`; },
   time(v) { return v.trip ? `<div class="seg"><button data-do="mode:leave" aria-pressed="${!v.trip.by}" style="flex:1">Leave at</button><button data-do="mode:by" aria-pressed="${!!v.trip.by}" style="flex:1">Arrive by</button></div>` : ''; },
   menu() {
-    const sw = (k, l) => `<button class="row" data-do="layer:${k}" aria-pressed="${!!S.on[k]}"><span>${l}</span><span class="sw"></span></button>`, row = (d, l, v = '') => `<button class="row" data-do="${d}"><span>${l}</span><span>${v} ›</span></button>`, n = S.live && S.feed?.alerts?.length;
-    return sw('BART', 'BART') + sw('Muni', 'Muni trains and cable cars') + sw('Caltrain', 'Caltrain') + sw('bus', 'Muni buses') + `<h2>Show one line</h2><div class="pick" data-one="${!!S.only}">${lineList().map(r => `<button data-do="line:${r.id}" aria-pressed="${S.only === r.id}" aria-label="${esc(r.n)}">${bul(r)}</button>`).join('')}</div><h2>More</h2>` + row('time', 'Another time', S.live ? '' : hm(S.t)) + row('reachfrom', 'How far can I get?') + (n ? row('alerts', 'Service alerts', n) : '') + row('flat', world.goal.pitch > 1.3 ? 'Tilt the map' : 'Flat map') + row('about', 'About');
+    const sw = (k, l) => `<button class="row" data-do="layer:${k}" aria-pressed="${k === 'all' ? S.all : !!S.on.bus}"><span>${l}</span><span class="sw"></span></button>`, row = (d, l, v = '') => `<button class="row" data-do="${d}"><span>${l}</span><span>${v} ›</span></button>`, n = S.live && S.feed?.alerts?.length;
+    const L = lineList(); return sw('all', 'Show all three systems') + sw('bus', 'Muni buses') + (L.length ? `<h2>Show one ${S.sys} line</h2><div class="pick" data-one="${!!S.only}">${L.map(r => `<button data-do="line:${r.id}" aria-pressed="${S.only === r.id}" aria-label="${esc(r.n)}">${bul(r)}</button>`).join('')}</div>` : '') + `<h2>More</h2>` + row('time', 'Another time', S.live ? '' : hm(S.t)) + row('reachfrom', 'How far can I get?') + (n ? row('alerts', 'Service alerts', n) : '') + row('flat', world.goal.pitch > 1.3 ? 'Tilt the map' : 'Flat map') + row('about', 'About');
   },
   alerts() { return (S.feed?.alerts || []).map(a => `<h2>${esc(a.agency)}</h2><p>${esc(a.title)}</p>${a.text && a.text !== a.title ? `<small class="mute">${esc(a.text)}</small>` : ''}`).join('') || '<p class="mute">Nothing right now.</p>'; },
   about() { const f = net.feeds; return `<p><b>Fogline</b> shows every BART, Muni and Caltrain train on the hills they run through. ${sourceNote()}</p>
@@ -154,15 +167,15 @@ function marks() {
   const v = S.view, J = v.k === 'plan' && !S.pick && v.res?.options[v.sel]; S.trip = J ? new Set(J.legs.filter(l => l.trip).map(l => l.trip.key)) : v.k === 'reach' ? new Set() : null; world.reach(v.k === 'reach' ? v.res.L : null); const hl = [];
   if (v.k === 'plan' && v.res?.options[v.sel]) { const j = v.res.options[v.sel], pt = n => n < 0 ? null : (graphB || graph).nodes[n]; for (const l of j.legs) { if (l.trip) { const M = l.trip.pat.m, sh = l.trip.pat.shape, la = laneOf(l.trip); hl.push({ shape: sh, from: M[l.from], to: M[l.to], color: S.night > .5 ? '#ffffff' : '#13242c', wide: 1, lane: la, cap: cap(l.trip.route), under: 1 }, { shape: sh, from: M[l.from], to: M[l.to], color: l.trip.route.a === 'Caltrain' ? '#d8334a' : l.trip.route.c, lane: la, cap: cap(l.trip.route) }); } else { const a = l.a === -1 ? v.from : pt(l.a), b = l.b === -2 ? v.to : pt(l.b); if (a && b) hl.push({ a, b, color: S.night > .5 ? '#ffffff' : '#13242c' }); } } }
   if (v.k === 'train') { const t = S.byKey.get(v.key); if (t) hl.push({ shape: t.pat.shape, from: t.pat.m[0], to: t.pat.m[t.n - 1], color: t.route.a === 'Caltrain' ? '#d8334a' : t.route.c, lane: laneOf(t), cap: cap(t.route) }); }
-  world.route(hl); const focus = S.only || (v.k === 'train' && S.byKey.get(v.key)?.route.id); world.dim(r => { if (!S.on[r.a]) return false; if (v.k === 'reach') return false; if (v.k === 'plan' && v.res?.options[v.sel]) return false; return !focus || r.id === focus || (r.a === 'Caltrain' && S.lineAgency === 'Caltrain'); }); for (const m of world.tracks) { const r = m.userData.route; m.visible = !!S.on[r.a] && (v.k !== 'train' || !focus || r.id === focus); }
+  world.route(hl); const focus = S.only || (v.k === 'train' && S.byKey.get(v.key)?.route.id); world.dim(r => { if (!shows(r.a)) return false; if (v.k === 'reach') return false; if (v.k === 'plan' && v.res?.options[v.sel]) return false; return !focus || r.id === focus || (r.a === 'Caltrain' && S.lineAgency === 'Caltrain'); }); for (const m of world.tracks) { const r = m.userData.route; m.visible = shows(r.a) && (v.k !== 'train' || !focus || r.id === focus); }
 }
 const laneOf = t => t.pat.d ? -t.route.l : t.route.l;
 
 // ---------- camera moves
 function fly(p, dist, extra = {}) { Object.assign(world.goal, { x: p.x, z: p.z }, dist ? { dist } : {}, extra); }
 function fit(P) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of P) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } const s = Math.max(b - a, (d - c) * 1.2, 900), w = phone() ? 1.5 * innerHeight / Math.max(230, innerHeight - Math.min(sh, innerHeight * .6) - 60) : 1.75; fly({ x: (a + b) / 2, z: (c + d) / 2 }, s * w, { yaw: 0, pitch: 1.05 }); }
-function openStation(id, move = true) { const n = id[0] === 'r' ? net : buses, i = +id.slice(1); S.follow = null; go({ k: 'station', n, i }); if (move) fly(n.stations[i], Math.min(world.goal.dist, 1900)); }
-function openTrain(key, ride) { const t = S.byKey.get(key); if (!t) return; S.only = null; S.follow = ride ? t : null; go({ k: 'train', key }); const p = t.at(S.t, {}); if (p) { const o = along(t.pat.shape, p.d, {}); if (ride) rideCam(t); else fly(o, Math.min(world.goal.dist, 2600)); } else if (S.t < t.start) toast(`This one leaves at ${hm(t.start)}`); }
+function openStation(id, move = true) { const n = id[0] === 'r' ? net : buses, i = +id.slice(1); setSys(n.stations[i].a); S.follow = null; go({ k: 'station', n, i }); if (move) fly(n.stations[i], Math.min(world.goal.dist, 1900)); }
+function openTrain(key, ride) { const t = S.byKey.get(key); if (!t) return; setSys(t.route.a); S.only = null; S.follow = ride ? t : null; go({ k: 'train', key }); const p = t.at(S.t, {}); if (p) { const o = along(t.pat.shape, p.d, {}); if (ride) rideCam(t); else fly(o, Math.min(world.goal.dist, 2600)); } else if (S.t < t.start) toast(`This one leaves at ${hm(t.start)}`); }
 function rideCam(t) { const p = t.at(S.t, {}); if (!p) return; const o = along(t.pat.shape, p.d, {}); Object.assign(world.goal, { dist: t.route.a === 'Muni' ? 80 : 150, pitch: .5, yaw: Math.atan2(o.dx, o.dz) + .62 }); S.head = Math.atan2(o.dx, o.dz); }
 const nodeOf = id => { const n = id[0] === 'r' ? net : buses, i = +id.slice(1), s = n.stations[i], g = n === net ? graph : graphB; return { node: g.base.get(n) + i, x: s.x, z: s.z, n: nice(s) }; };
 function setEnd(k, p) { let v = S.view; if (v.k !== 'plan') { go({ k: 'plan', from: null, to: null, bus: true }); v = S.view; if (k === 'to' && S.here) v.from = S.here; } v[k] = p; v.res = null; S.pick = null; hide(); paint(true); solve(); }
@@ -172,10 +185,11 @@ function ask(k) { S.pick = k; $('q').value = ''; paint(true); $('q').focus({ pre
 const ACT = {
   back, home, about: () => go({ k: 'about' }), alerts: () => go({ k: 'alerts' }),
   station: id => openStation(id), train: k => openTrain(k), menu: () => S.view.k === 'menu' ? home() : go({ k: 'menu' }), time: () => go({ k: 'time' }), when: () => { if (S.view.k === 'plan') go({ k: 'time', trip: S.view }); }, flat: () => { world.goal.pitch = world.goal.pitch > 1.3 ? .8 : 1.55; paint(); },
-  layer: async k => { S.on[k] = !S.on[k]; store.set('layers', S.on); if (k === 'bus' && S.on.bus) await needBuses(); marks(); paint(); },
+  layer: async k => { if (k === 'all') S.all = !S.all; else { S.on.bus = !S.on.bus; store.set('bus', S.on.bus); if (S.on.bus) await needBuses(); } marks(); paint(); },
+  sys: a => { setSys(a, true); if (S.all) S.all = false; paint(true); },
   save: i => { const s = net.stations[+i], k = s.a + '|' + s.n; S.saved = isSaved(s) ? S.saved.filter(q => q !== k) : [k, ...S.saved].slice(0, 6); store.set('saved', S.saved); paint(); },
   follow: () => { const t = S.byKey.get(S.view.key); S.follow = S.follow === t ? null : t; if (S.follow) { if (!t.at(S.t)) { S.live = false; S.rate = 1; setClock(epochOf(S.base, t.start)); chrome(); } rideCam(t); } else fly(world.goal, 1500, { pitch: .8 }); paint(true); },
-  line: id => { S.only = S.only === id ? null : id; S.follow = null; S.lineAgency = null; const r = net.routes.find(q => q.id === id); if (S.only && r) { S.lineAgency = r.a; const sh = net.patterns.filter(p => p.route === r).map(p => p.shape), P = []; for (const s of sh) for (let i = 0; i < s.n; i += 12) P.push({ x: s.X[i], z: s.Z[i] }); fit(P); } marks(); paint(); },
+  line: id => { const q = net.routes.find(q => q.id === id); if (q) setSys(q.a); S.only = S.only === id ? null : id; S.follow = null; S.lineAgency = null; const r = net.routes.find(q => q.id === id); if (S.only && r) { S.lineAgency = r.a; const sh = net.patterns.filter(p => p.route === r).map(p => p.shape), P = []; for (const s of sh) for (let i = 0; i < s.n; i += 12) P.push({ x: s.X[i], z: s.Z[i] }); fit(P); } marks(); paint(); },
   to: id => setEnd('to', nodeOf(id)), from: id => setEnd('from', nodeOf(id)), reach: id => { go(reach(nodeOf(id))); fitReach(); },
   toP: () => setEnd('to', S.view.p), fromP: () => setEnd('from', S.view.p), reachP: () => { go(reach(S.view.p)); fitReach(); },
   reachfrom: () => { if (S.here) { go(reach(S.here)); fitReach(); } else ask('reach'); },
@@ -184,11 +198,11 @@ const ACT = {
   opt: i => { S.view.sel = +i; paint(); marks(); frameTrip(); }, mins: m => { S.view.mins = +m; solveReach(S.view); paint(true); fitReach(); },
 };
 function fitReach() { fit(S.view.res.L.filter(q => q.t < 1)); }
-document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b) return; const [a, ...r] = b.dataset.do.split(':'); ACT[a]?.(r.join(':')); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b) return; const [a, ...r] = b.dataset.do.split(':'); if (net) ACT[a]?.(r.join(':')); else if (a === 'sys') setSys(r[0], true); });
 
 // ---------- search
 let hits = [], sel = 0; const norm = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9& ]/g, ' ').replace(/\b(street)\b/g, 'st').replace(/\b(avenue)\b/g, 'ave').replace(/\s+/g, ' ').trim();
-async function search(q) {
+async function search(q) { if (!net) return;
   const n = norm(q), out = []; if (!n) { hits = [...(S.pick && (S.here || canLocate) ? [{ me: 1 }] : []), ...store.get('recent', []).map(p => p.st ? { s: 1, st: p.st, n: p.n, sub: p.a, r: routesAt(net, +p.st.slice(1)) } : { s: 1, p }), ...(store.get('recent', []).length ? [] : PLACES.filter(p => /Ferry B|SFO|Chase|Dolores/.test(p.n)).map(p => ({ s: 1, p })))].slice(0, 6); return show(); }
   const score = t => { const m = norm(t); return m === n ? 100 : m.startsWith(n) ? 80 - m.length / 9 : m.split(' ').some(w => w.startsWith(n)) ? 60 - m.length / 9 : m.includes(n) ? 40 - m.length / 9 : n.split(' ').every(w => m.includes(w)) ? 34 - m.length / 9 : 0; };
   net.stations.forEach((s, i) => { const v = score(nice(s)); if (v) out.push({ s: v + (s.a === 'BART' ? 9 : s.a === 'Caltrain' ? 8 : routesAt(net, i).some(r => r.m === 'tram' && r.id !== 'MF') ? 3 : -4), st: 'r' + i, n: nice(s), sub: s.a, r: routesAt(net, i) }); });
@@ -203,7 +217,7 @@ async function search(q) {
 }
 function show(none) {
   sel = 0; $('hits').innerHTML = none ? '<li class="no">No match. Try a cross street, like 16th & Valencia.</li>' : hits.map((h, i) => `<li role="option" data-i="${i}" aria-selected="false">${h.me ? '<b>My location</b>' : h.line ? bul(h.line) + esc(h.line.n) + '<small>Line</small>' : h.tr ? bul(h.tr.route) + `Train ${esc(h.tr.no)} to ${esc(headsign(h.tr))}<small>${hm(h.tr.start)}</small>` : h.p ? esc(h.p.n) + `<small>${esc(h.p.area)}</small>` : `<span class="bs">${h.r.slice(0, 3).map(r => bul(r, 's')).join('')}</span>${esc(h.n)}<small>${h.sub}</small>`}</li>`).join('') + (S.pick && !$('q').value ? '<li class="no">Or tap a spot on the map</li>' : '');
-  if ($('hits').hidden) { $('hits').hidden = false; $('qx').hidden = false; $('body').hidden = $('time').hidden = true; $('find').setAttribute('aria-expanded', 'true'); if (phone()) sheet(S.pick ? innerHeight * .55 : innerHeight); }
+  if ($('hits').hidden) { $('hits').hidden = false; $('qx').hidden = false; $('body').hidden = $('time').hidden = $('cars').hidden = true; $('find').setAttribute('aria-expanded', 'true'); if (phone()) sheet(S.pick ? innerHeight * .55 : innerHeight); }
 }
 function hide() { if ($('hits').hidden) return; $('hits').hidden = $('qx').hidden = true; $('find').setAttribute('aria-expanded', 'false'); $('q').value = ''; $('q').blur(); paint(true); }
 function choose(h) {
@@ -219,14 +233,14 @@ $('q').addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key ===
 
 // ---------- lines
 function lineList() {
-  const R = net.routes.filter(r => (r.a === 'BART' && r.id !== 'BOAK') || (r.a === 'Muni' && r.m === 'tram')), o = ['BRed', 'BOrange', 'BYellow', 'BGreen', 'BBlue'], w = r => r.a === 'BART' ? o.indexOf(r.id) : 10 + r.s.charCodeAt(0) / 99; return R.sort((a, b) => w(a) - w(b));
+  const o = ['BRed', 'BOrange', 'BYellow', 'BGreen', 'BBlue']; return net.routes.filter(r => r.a === S.sys && (r.a === 'BART' ? r.id !== 'BOAK' : r.m === 'tram')).sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id) || (a.s < b.s ? -1 : 1));
 }
 
 // ---------- time
 const SP = [[0, 'Pause'], [1, 'Play'], [30, '30×'], [180, '180×']];
 function chrome() { $('when').hidden = S.live; $('speed').innerHTML = SP.map(([r, l]) => `<button data-r="${r}" aria-pressed="${r === S.rate}">${l}</button>`).join(''); }
 $('speed').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; S.rate = +b.dataset.r; if (S.rate !== 1) S.live = false; chrome(); });
-function toNow() { S.live = true; S.rate = 1; setClock(Date.now()); chrome(); if (S.view.k === 'plan') { S.view.at = null; S.view.by = false; solve(); } else retime(); }
+function toNow() { S.live = true; S.rate = 1; setClock(Date.now()); chrome(); cars(); if (S.view.k === 'plan') { S.view.at = null; S.view.by = false; solve(); } else retime(); }
 $('when').onclick = toNow;
 $('scrub').addEventListener('input', e => { S.live = false; if (S.rate === 1) S.rate = 0; setClock(epochOf(S.base, 10800 + e.target.value * 60)); chrome(); retime(); });
 $('scrub').addEventListener('change', () => { if (!S.rate) { S.rate = 1; chrome(); } });
@@ -242,7 +256,7 @@ let lastTick = ''; function tick() { const s = hm(S.t); if (s + S.base === lastT
 // ---------- overlay: labels, stations, train badges
 const ink = $('ink'), cx = ink.getContext('2d'), P = {}; let shownT = [], shownS = [];
 const COL = new Map(), colOf = r => { let c = COL.get(r.id); if (!c) COL.set(r.id, c = new THREE.Color(r.c)); return c; };
-const visible = r => (r.m === 'bus' ? S.on.bus : S.on[r.a]) && (!S.only || r.id === S.only || (S.lineAgency === 'Caltrain' && r.id === S.only));
+const visible = r => (r.m === 'bus' ? S.on.bus : shows(r.a) || S.follow?.route === r) && (!S.only || r.id === S.only);
 function overlay() {
   const v = world.view, w = world.w, h = world.h, dark = S.night > .45, D = v.dist, box = []; cx.setTransform(S.pr, 0, 0, S.pr, 0, 0); cx.clearRect(0, 0, w, h); cx.textBaseline = 'middle'; cx.lineJoin = 'round';
   const fg = dark ? '#f2f7f6' : '#13242c', halo = dark ? 'rgba(12,22,30,.85)' : 'rgba(255,255,255,.9)', hit = (a, b, c, d) => box.some(q => a < q[2] && c > q[0] && b < q[3] && d > q[1]), text = (s, x, y, f, al = 1, fill = fg) => { cx.font = f; cx.globalAlpha = al; cx.lineWidth = 3.5; cx.strokeStyle = halo; cx.strokeText(s, x, y); cx.fillStyle = fill; cx.fillText(s, x, y); cx.globalAlpha = 1; };
@@ -255,22 +269,22 @@ function overlay() {
     else if (!small && D > 700 && r.a === 'Muni' && r.m === 'tram' || bus && D < 2600) { cx.font = `700 ${bus ? 11 : 13}px "Barlow Condensed",Barlow,sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = r.c; cx.strokeText(code(r), P.x, P.y + .5); cx.fillStyle = r.t; cx.fillText(code(r), P.x, P.y + .5); } }
   cx.textAlign = 'left';
   for (const [k, p] of [['from', view.from], ['to', view.to], ['p', view.p]]) if (p && (view.k === 'plan' || view.k === 'reach' || view.k === 'place') && world.project(p.x, world.height(p.x, p.z), p.z, P)) { cx.fillStyle = dark ? '#ff6a45' : '#d63f1f'; cx.strokeStyle = '#fff'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(P.x, P.y - 17, 9, 0, 7); cx.moveTo(P.x - 7, P.y - 11); cx.lineTo(P.x, P.y); cx.lineTo(P.x + 7, P.y - 11); cx.fill(); cx.beginPath(); cx.arc(P.x, P.y - 17, 3.2, 0, 7); cx.fillStyle = '#fff'; cx.fill(); cx.font = '700 15px Barlow,sans-serif'; const tw = cx.measureText(p.n).width; box.push([P.x - 10, P.y - 28, P.x + 18 + tw, P.y]); text(p.n, P.x + 14, P.y - 17, '700 15px Barlow,sans-serif'); }
-  for (const s of S.rank) { if (!S.on[s.a] || D > s.max || (s.dup && D > 2500)) continue; if (!world.project(s.x, s.y * EX, s.z, P) || P.x < 0 || P.y < 0 || P.x > w || P.y > h || P.w > D * 2.6) continue; const act = view.k === 'station' && view.n === net && view.i === s.i, big = s.pr < 2, r = act ? 7 : big ? Math.max(3, Math.min(5.5, 26000 / D + 1.8)) : 3; cx.beginPath(); cx.arc(P.x, P.y, r, 0, 7); cx.fillStyle = act ? '#ff6a45' : '#fff'; cx.fill(); cx.lineWidth = 1.8; cx.strokeStyle = dark ? '#0c161e' : '#13242c'; cx.stroke(); shownS.push([P.x, P.y, s.i]);
+  for (const s of S.rank) { if (!shows(s.a) || D > s.max || (s.dup && D > 2500)) continue; if (!world.project(s.x, s.y * EX, s.z, P) || P.x < 0 || P.y < 0 || P.x > w || P.y > h || P.w > D * 2.6) continue; const act = view.k === 'station' && view.n === net && view.i === s.i, big = s.pr < 2, r = act ? 7 : big ? Math.max(3, Math.min(5.5, 26000 / D + 1.8)) : 3; cx.beginPath(); cx.arc(P.x, P.y, r, 0, 7); cx.fillStyle = act ? '#ff6a45' : '#fff'; cx.fill(); cx.lineWidth = 1.8; cx.strokeStyle = dark ? '#0c161e' : '#13242c'; cx.stroke(); shownS.push([P.x, P.y, s.i]);
     if (!act && D > s.lab) continue; const f = `600 ${act ? 16 : big ? 14 : 13}px Barlow,sans-serif`; cx.font = f; if (view.k === 'plan' && [view.from, view.to].some(p => p && Math.hypot(p.x - s.x, p.z - s.z) < 60)) continue; const n = s.lbl, tw = cx.measureText(n).width; for (const [dx, dy] of [[r + 5, 0], [-r - 5 - tw, 0], [-tw / 2, r + 11], [-tw / 2, -r - 11]]) { const a = P.x + dx, b = P.y + dy; if (hit(a - 3, b - 9, a + tw + 3, b + 9)) continue; box.push([a - 3, b - 9, a + tw + 3, b + 9]); text(n, a, b, f); break; } }
   for (const c of D > 17000 ? CITIES : HOODS) { if (D <= 17000 && (D > 11000 || D < 2200)) continue; const y = world.height(c.x, c.z); if (!world.project(c.x, y, c.z, P)) continue; const f = D > 17000 ? '700 17px Barlow,sans-serif' : '600 15px Barlow,sans-serif'; cx.font = f; const tw = cx.measureText(c.n).width, a = P.x - tw / 2; if (P.y < 0 || P.y > h || hit(a - 4, P.y - 10, a + tw + 4, P.y + 10)) continue; box.push([a, P.y - 10, a + tw, P.y + 10]); text(c.n, a, P.y, f, D > 17000 ? .95 : .5); }
 }
 
 // ---------- each frame
-const yaw0 = world.view.yaw; let prev = performance.now(), slow = 0, fpsAvg = 16, resize = false;
+let prev = performance.now(), slow = 0, fpsAvg = 16, resize = false;
 function frame(now) {
   if (resize) { resize = false; size(); }
   const dt = Math.min(.1, (now - prev) / 1000); prev = now; fpsAvg += (dt * 1000 - fpsAvg) * .04; if (S.live) setClock(Date.now()); else if (S.rate) setClock(S.epoch + dt * 1000 * S.rate); if (S.t > 97000) setClock(S.epoch);
-  keys(dt); world.light(S.ymd, S.t % 86400); S.night = world.night; const m = S.night > .5 ? 'night' : 'day'; if (document.body.dataset.mode !== m) { document.body.dataset.mode = m; marks(); }
+  keys(dt); world.light(S.ymd, S.t % 86400); S.night = world.night; const m = S.night > .5 ? 'night' : 'day'; if (document.documentElement.dataset.mode !== m) { document.documentElement.dataset.mode = m; marks(); }
   if (S.follow) { const p = S.follow.at(S.t, {}); if (p) { const o = along(S.follow.pat.shape, p.d + S.follow.off - (S.follow.route.a === 'Muni' ? 10 : 34), {}); world.goal.x = o.x; world.goal.z = o.z; const a = Math.atan2(o.dx, o.dz); if (S.head != null) world.goal.yaw += Math.atan2(Math.sin(a - S.head), Math.cos(a - S.head)); S.head = a; if (S.rate <= 1) world.view.x += (o.x - world.view.x) * .25, world.view.z += (o.z - world.view.z) * .25;} }
-  const ox = phone() ? 0 : -190, oy = phone() ? Math.min(sh, innerHeight * .6) / 2 : 0, kk = 1 - Math.exp(-dt * 6); world.cut = !!S.follow; world.ox = (world.ox ?? ox) + (ox - (world.ox ?? ox)) * kk; world.oy = (world.oy ?? oy) + (oy - (world.oy ?? oy)) * kk; world.frame(dt, now / 1000); world.begin(); S.cars = []; const o = {};
+  const ox = phone() ? 0 : -190, oy = phone() ? Math.min(sh, innerHeight * .6) / 2 : 0, kk = 1 - Math.exp(-dt * 6); world.cut = !!S.follow; world.bold = S.sys === 'Caltrain' && !wide(); world.ox = (world.ox ?? ox) + (ox - (world.ox ?? ox)) * kk; world.oy = (world.oy ?? oy) + (oy - (world.oy ?? oy)) * kk; world.frame(dt, now / 1000); world.begin(); const o = {}; if (net) S.cars = [];
   const run = L => { for (const t of L) { if (t.start > S.t + 45) { if (t.t0 > S.t + 1800) break; continue; } if (S.trip ? !S.trip.has(t.key) : !visible(t.route)) continue; const p = t.at(S.t, o); if (!p) continue; if (t.off) { t.off *= Math.exp(-dt * 1.2); if (Math.abs(t.off) < 1) t.off = 0; } const lane = laneOf(t) + (t.route.m === 'bus' ? 0 : .26); const q = world.train(t.pat.shape, p.d + t.off, lane, t.route, colOf(t.route), S.follow === t); S.cars.push({ t, x: q.px, y: q.py, z: q.pz }); } };
-  if (S.on.bus || S.trip) run(S.bday); run(S.day); if (S.live && S.feed?.loose) for (const f of S.feed.loose) if (visible(f.r)) { world.train(f.s, f.d, 0, f.r, colOf(f.r)); }
-  world.end(); world.render(); overlay(); tick(); $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - yaw0), Math.cos(world.goal.yaw - yaw0))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; if (['home', 'station', 'train'].includes(S.view.k) && $('hits').hidden) paint(); world.stream(k => json(`data/tiles/${k}.json`)); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
+  if (net) { if (S.on.bus || S.trip) run(S.bday); run(S.day); } if (net && S.live && S.feed?.loose) for (const f of S.feed.loose) if (visible(f.r)) { world.train(f.s, f.d, 0, f.r, colOf(f.r)); }
+  world.end(); world.render(); if (net) { overlay(); tick(); } $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - restYaw), Math.cos(world.goal.yaw - restYaw))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; if (net && ['home', 'station', 'train'].includes(S.view.k) && $('hits').hidden) paint(); world.stream(tile); if (!S.sharp && (world.settled || world.view.dist > 12000)) sharpen(); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
   requestAnimationFrame(frame);
 }
 function size() { const w = innerWidth, h = innerHeight; world.r.setPixelRatio(Math.min(devicePixelRatio, world.maxPR)); world.size(w, h); S.pr = Math.min(2, devicePixelRatio); ink.width = w * S.pr; ink.height = h * S.pr; } addEventListener('resize', () => { resize = true; if (!phone()) document.body.style.removeProperty('--sheet'); else if ($('hits').hidden) rest(); });
@@ -290,7 +304,7 @@ const up = e => { const had = pts.delete(e.pointerId); pinch = null; if (had && 
 el.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || !e.shiftKey) zoom(Math.exp(Math.max(-90, Math.min(90, e.deltaY)) * (e.ctrlKey ? .012 : .0022)), e.clientX, e.clientY); else turn(e.deltaY * .003, 0); }, { passive: false });
 const nearest = (x, y) => { let b = null, d = 1e9; for (const [a, c, t, r] of shownT) { const q = Math.hypot(a - x, c - y); if (q < r + 7 && q < d) { d = q; b = { t }; } } if (b) return b; for (const [a, c, i] of shownS) { const q = Math.hypot(a - x, c - y); if (q < 17 && q < d) { d = q; b = { i }; } } return b; };
 function hover(e) { const h = nearest(e.clientX, e.clientY); el.style.cursor = h ? 'pointer' : 'grab'; el.title = h?.t ? `${h.t.route.n} to ${headsign(h.t)}` : ''; }
-function tap(x, y) {
+function tap(x, y) { if (!net) return;
   const h = nearest(x, y); if (h?.t && !S.pick) return openTrain(h.t.key); let p = h?.i != null ? nodeOf('r' + h.i) : null; if (p && !S.pick) return openStation('r' + h.i); const g = p || world.pick(x, y); if (!g) return;
   const make = async () => { if (p) return p; let n = 'Dropped pin', d = 220; corners ||= json('data/corners.json').then(c => (c.k = c.names.map(norm), c)).catch(() => null); const c = await corners; if (c) for (let i = 0; i < c.x.length; i += 4) { const q = Math.hypot(c.x[i + 2] - g.x, c.x[i + 3] - g.z); if (q < d) { d = q; n = `Near ${c.names[c.x[i]]} & ${c.names[c.x[i + 1]]}`; } } const near = graph.near(g.x, g.z, 6000)[0]; return { n, area: near ? `${Math.max(1, Math.round(walkTime(near.d) / 60))} min walk to ${nice(near.n)}` : 'Bay Area', x: g.x, z: g.z }; };
   if (S.pick) { const k = S.pick; make().then(q => { if (k === 'reach') { hide(); go(reach(q)); fitReach(); } else setEnd(k, q); }); } else if (S.view.k !== 'home') home(); else if (world.view.dist < 2600) make().then(q => go({ k: 'place', p: q }));
@@ -300,16 +314,16 @@ function keys(dt) { if (!down.size) return; const k = dt * 620, h = (a, b) => do
 $('north').onclick = () => { world.goal.yaw = 0; world.goal.pitch = Math.min(world.goal.pitch, 1.05); };
 let canLocate = window === window.top && !!navigator.geolocation; $('near').hidden = !canLocate;     // embedded pages can't ask for location
 function locate(then, quiet) {
-  navigator.geolocation.getCurrentPosition(p => { const q = { n: 'My location', area: '', x: (p.coords.longitude + 122.42) * Math.cos(37.77 * Math.PI / 180) * 111320, z: -(p.coords.latitude - 37.77) * 110990 }; if (Math.hypot(q.x - 20000, q.z - 25000) > 90000) { if (!quiet) toast('You look to be outside the Bay Area.'); return; } S.here = q; if (then) then(q); else if (!quiet || S.view.k === 'home') { home(); fly(q, 2600); } }, () => { if (!quiet) toast('Location is off for this page.'); }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 });
+  navigator.geolocation.getCurrentPosition(p => { const q = { n: 'My location', area: '', x: (p.coords.longitude + 122.42) * Math.cos(37.77 * Math.PI / 180) * 111320, z: -(p.coords.latitude - 37.77) * 110990 }; if (Math.hypot(q.x - 20000, q.z - 25000) > 90000) { if (!quiet) toast('You look to be outside the Bay Area.'); return; } S.here = q; if (then) then(q); else if (!quiet || S.view.k === 'home') { home(); const near = here()[0], st = near && net.stations[near.i]; fly(st && near.d > 1500 ? st : q, 2600, { pitch: .74 }); } }, () => { if (!quiet) toast('Location is off for this page.'); }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 });
 }
-$('near').onclick = () => { if (!$('hits').hidden) hide(); locate(); };
+$('near').onclick = () => { if (!net) return; if (!$('hits').hidden) hide(); locate(); };
 
 // ---------- phone sheet: rests at a height that suits the view, opens to full, and can be pushed down
-let sh = 250, restH = 250, fullH = 600; const panel = $('panel');
+let sh = 318, restH = 318, fullH = 600; const panel = $('panel');
 function sheet(h) { sh = Math.round(Math.max(84, Math.min(innerHeight - 56, h))); document.body.style.setProperty('--sheet', sh + 'px'); }
 function rest() {
-  if (!phone() || !$('hits').hidden) return; const k = S.view.k, sc = $('scroll'), chrome0 = 14 + $('head1').offsetHeight + ($('find').hidden ? 0 : $('find').offsetHeight + 10); let inner = 18; for (const c of sc.children) if (!c.hidden) inner += c.offsetHeight + 8;
-  const natural = chrome0 + inner + parseFloat(getComputedStyle(sc).paddingBottom) - 18, H = innerHeight, capAt = { home: 258, train: S.follow ? 236 : 300, station: H * .5, place: H * .46, plan: H * .52, menu: H * .7, about: H * .6, alerts: H * .6 }[k] || H * .6;
+  if (!phone() || !$('hits').hidden) return; const k = S.view.k, sc = $('scroll'), chrome0 = 14 + $('head1').offsetHeight + ($('find').hidden ? 0 : $('find').offsetHeight + 10) + ($('cars').hidden ? 0 : $('cars').offsetHeight); let inner = 18; for (const c of sc.children) if (!c.hidden) inner += c.offsetHeight + 8;
+  const natural = chrome0 + inner + parseFloat(getComputedStyle(sc).paddingBottom) - 18, H = innerHeight, capAt = { home: 318, train: S.follow ? 236 : 300, station: H * .5, place: H * .46, plan: H * .52, menu: H * .7, about: H * .6, alerts: H * .6 }[k] || H * .6;
   restH = Math.min(natural, capAt); fullH = Math.min(natural, H - 56); sheet(restH);
 }
 { let g = null; const Y = e => e.touches ? e.touches[0].clientY : e.clientY, start = (e, always) => { if (!phone() || e.target.closest('#scrub,input') || (e.touches && e.touches.length > 1)) return; g = { y: Y(e), x: e.touches ? e.touches[0].clientX : e.clientX, h: sh, on: always, t: e.timeStamp, v: 0, ly: Y(e) }; };
@@ -329,15 +343,18 @@ function applyLive() {
 async function poll() { if (document.hidden) { setTimeout(poll, 3000); return; } try { const r = await fetch('api/live', { cache: 'no-store' }); if (!r.ok || !/json/.test(r.headers.get('content-type') || '')) throw 0; S.feed = await r.json(); if (S.feed.ready) applyLive(); else S.feed = null; chrome(); setTimeout(poll, 15000); } catch { if (S.feed) { S.feed = null; for (const t of S.byKey.values()) { t.setDelays(null); t.live = 0; t.gone = false; } chrome(); setTimeout(poll, 30000); } } }
 
 // ---------- start
-async function json(u, on) { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); if (!on || !r.body) return r.json(); const R = r.body.getReader(), a = []; for (;;) { const { done, value } = await R.read(); if (done) break; a.push(value); on(value.length); } return JSON.parse(await new Blob(a).text()); }
+const tile = (kind, k, m) => file(`data/tiles/${k}${kind === 'blocks' ? '.b' : ''}.json`).then(buf => work({ kind, buf, ...m }));
+/** The fine version of the whole region, once the nearby city is in or as soon as someone zooms out. */
+function sharpen() { S.sharp = true; const { x0, z0, nx, nz, cell } = world.G; file('data/region1.json').then(buf => work({ kind: 'region', buf, x0, z0, nx, nz, size: cell })).then(r => world.ground(r)).catch(() => setTimeout(() => { S.sharp = false; }, 20000)); }
 (async () => {
-  let got = 0; const on = n => { got += n; $('bar').firstElementChild.style.width = Math.min(96, 4 + got / 26000) + '%'; };
   try {
-    const [n, g] = await Promise.all([json('data/network.json', on), json('data/region.json', on)]); net = decode(n); graph = new Graph([net]); size(); await world.ground(g); world.addTracks(net); world.addFleet(1600);
+    size(); setClock(Date.now()); const up = region.then(r => { world.ground(r); $('map').classList.add('on'); prev = performance.now(); requestAnimationFrame(frame); });   // the land shows first, trains join when their timetable is in
+    net = decode(await netFile); graph = new Graph([net]); world.addTracks(net); world.addFleet(1600);
     const IMP = { Embarcadero: 0, 'Downtown Berkeley': 0, Millbrae: 0, MacArthur: 0, 'San Jose Diridon': 0, 'San Francisco': 0, 'Daly City': 0, Richmond: 0, Antioch: 0 };
     S.rank = net.stations.map((s, i) => { const R = routesAt(net, i), metro = s.a !== 'Muni' || (s.n.length < 16 && !/&|\//.test(s.n)) || (/Chinatown|Union Sq|Yerba|UCSF/.test(s.n) && R.some(r => r.m === 'tram')), pr = s.a !== 'Muni' ? (s.n in IMP ? 0 : 1) : metro ? 2 : 3; return { ...s, i, pr, lbl: nice(s).replace(' International Airport', ' Airport'), max: [2e5, 60000, 7500, R.every(r => r.m === 'cable' || r.id === 'MF') ? 1800 : 3200][pr], lab: [2e5, 26000, 4600, R.every(r => r.m === 'cable' || r.id === 'MF') ? 1100 : 1900][pr] }; }).sort((a, b) => a.pr - b.pr);
     for (const s of S.rank) s.dup = s.a !== 'BART' && S.rank.some(q => q.a === 'BART' && Math.hypot(q.x - s.x, q.z - s.z) < 260 && q.n.split(' ')[0] === s.n.split(' ')[0]);
-    setClock(Date.now()); chrome(); marks(); paint(true); if (S.on.bus) needBuses(); if (canLocate) navigator.permissions?.query({ name: 'geolocation' }).then(q => q.state === 'granted' && locate(null, true)).catch(() => {}); S.cars = []; $('bar').firstElementChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700); requestAnimationFrame(frame); poll();
-  } catch (e) { console.error(e); $('loadmsg').textContent = /WebGL/i.test(e.message) ? 'This map needs WebGL, which is turned off or missing in this browser.' : 'The map data did not load. Check your connection and reload.'; }
+    loadDay(); chrome(); marks(); paint(true); if (S.on.bus) needBuses(); if (canLocate) navigator.permissions?.query({ name: 'geolocation' }).then(q => q.state === 'granted' && locate(null, true)).catch(() => {});
+    if (document.activeElement === $('q')) search($('q').value); poll(); await up; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700); world.warm();
+  } catch (e) { console.error(e); $('load').classList.add('bad'); $('loadmsg').textContent = 'The map data did not load. Check your connection and reload.'; }
 })();
 if (location.hash === '#debug') window.F = { S, world, ACT, setClock, epochOf, openStation, openTrain, choose, search, go, get net() { return net; }, reach, fly };

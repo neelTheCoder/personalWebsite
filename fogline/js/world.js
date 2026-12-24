@@ -1,12 +1,11 @@
 // The 3D scene: terrain, buildings, tracks and trains.
-import * as THREE from '../vendor/three.module.min.js';
-import { along } from './sim.js';
-import { Fleet, stock } from './fleet.js';
+import * as THREE from '../vendor/three.js?v=c3abf8df17';
+import { along } from './sim.js?v=c3abf8df17';
+import { Fleet, stock } from './fleet.js?v=c3abf8df17';
+import { EX, lerp } from './tiles.js?v=c3abf8df17';
+export { EX };
 
-export const EX = 1.5;                                  // hills are drawn 1.5x taller than life
 const V3 = THREE.Vector3, C = h => new THREE.Color(h);
-const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
-const image = b => createImageBitmap(new Blob([bytes(b)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 
 // Light through the day, keyed by the sun's height above the horizon in degrees.
 const SKY = [
@@ -23,7 +22,7 @@ export function sunHeight(ymd, sec) {                    // good to about a degr
   return { alt: Math.asin(s) * 180 / Math.PI, ha };
 }
 
-const U = { uLand: { value: C(0) }, uPark: { value: C(0) }, uRoad: { value: C(0) }, uWater: { value: C(0) }, uDeep: { value: C(0) }, uWall: { value: C(0) }, uRoof: { value: C(0) }, uSky: { value: C(0) }, uSunC: { value: C(0) }, uSun: { value: new V3(.4, .8, .3) }, uAmb: { value: .6 }, uDir: { value: .5 }, uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uW: { value: 20 }, uLW: { value: 20 }, uCam: { value: new V3() }, uDim: { value: 0 }, uGrow: { value: 1 }, uCut: { value: 0 }, uAt: { value: new V3() } };
+const U = { uLand: { value: C(0) }, uPark: { value: C(0) }, uRoad: { value: C(0) }, uWater: { value: C(0) }, uDeep: { value: C(0) }, uWall: { value: C(0) }, uRoof: { value: C(0) }, uSky: { value: C(0) }, uSunC: { value: C(0) }, uSun: { value: new V3(.4, .8, .3) }, uAmb: { value: .6 }, uDir: { value: .5 }, uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uW: { value: 20 }, uLW: { value: 20 }, uCam: { value: new V3() }, uDim: { value: 0 }, uCut: { value: 0 }, uAt: { value: new V3() } };
 const FOG = `uniform vec3 uSky,uCam;uniform float uFog;vec3 fogged(vec3 c,vec3 p){float d=distance(p,uCam)*uFog;return mix(c,uSky,1.-exp(-d*d));}`;
 const OUT = `
 #include <colorspace_fragment>
@@ -42,8 +41,8 @@ const groundMat = tex => new THREE.ShaderMaterial({
     vec3 wc=mix(uDeep,uWater,.55+.22*s);wc=mix(wc,uRoad*.9,smoothstep(.35,.7,m.b));
     c=mix(c,wc,w);gl_FragColor=vec4(fogged(c,vP),1.);${OUT}}`,
 });
-const buildingMat = new THREE.ShaderMaterial({
-  uniforms: U, side: THREE.DoubleSide,
+const buildingMat = grow => new THREE.ShaderMaterial({
+  uniforms: { ...U, uGrow: grow }, side: THREE.DoubleSide,
   vertexShader: `attribute vec2 aH;varying vec3 vP;varying vec2 vH;uniform float uGrow;void main(){vec3 p=position;p.y=aH.y+(p.y-aH.y)*uGrow;vP=p;vH=aH;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
   fragmentShader: `uniform vec3 uWall,uRoof,uSun,uSunC,uAt;uniform float uAmb,uDir,uNight,uCut;varying vec3 vP;varying vec2 vH;${FOG}
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -77,66 +76,55 @@ export class World {
   }
   size(w, h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 50 : 38; this.cam.updateProjectionMatrix(); }
 
-  async ground(url, onBytes) {
-    const G = this.G = await url; const h = new Uint16Array(bytes(G.h).buffer); this.H = h;
-    const tex = new THREE.Texture(await image(G.mask)); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 8; tex.needsUpdate = true;
-    const g = this.grid(G.nx, G.nz, G.cell, G.x0, G.z0, h, 0); this.base = new THREE.Mesh(g, groundMat(tex)); this.base.frustumCulled = false; this.scene.add(this.base);
-    this.idx0 = g.index.array.slice(); this.has = new Set(G.tiles);
+  /** The whole region. The first call takes a light version; a second one sharpens it in place. */
+  ground({ G, h, g, mask }) {
+    this.H = h; if (this.base) { const a = this.base.geometry.attributes; for (const [k, v] of [['position', g.P], ['normal', g.N]]) { a[k].array.set(v); a[k].needsUpdate = true; } const m = this.base.material.uniforms.uMask; m.value.dispose(); m.value = this.mask(mask); return; }
+    this.G = G; this.base = new THREE.Mesh(this.geo(g), groundMat(this.mask(mask))); this.base.frustumCulled = false; this.scene.add(this.base); this.idx0 = g.I.slice(); this.has = new Set(G.tiles);
     // Far sea, so the horizon never shows an edge.
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(9e5, 9e5).rotateX(-Math.PI / 2).translate(0, -60, 0), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: `uniform vec3 uDeep,uWater;varying vec3 vP;${FOG}void main(){gl_FragColor=vec4(fogged(mix(uDeep,uWater,.55),vP),1.);${OUT}}` })); sea.renderOrder = -1; this.scene.add(sea); this.icons();
   }
-  grid(nx, nz, c, x0, z0, h, skirt) {
-    const S = skirt ? 1 : 0, W = nx + 2 * S, D = nz + 2 * S, P = new Float32Array(W * D * 3), N = new Float32Array(W * D * 3), T = new Float32Array(W * D * 2), I = new Uint32Array((W - 1) * (D - 1) * 6);
-    const at = (i, j) => h[Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))] * .1 * EX;
-    for (let j = 0, k = 0; j < D; j++) for (let i = 0; i < W; i++, k++) {
-      const a = Math.max(0, Math.min(nx - 1, i - S)), b = Math.max(0, Math.min(nz - 1, j - S)), out = S && (i === 0 || j === 0 || i === W - 1 || j === D - 1);
-      P[k * 3] = x0 + a * c; P[k * 3 + 1] = at(a, b) - (out ? 120 : 0); P[k * 3 + 2] = z0 + b * c;
-      const dx = at(a - 1, b) - at(a + 1, b), dz = at(a, b - 1) - at(a, b + 1), l = Math.hypot(dx, 2 * c, dz); N[k * 3] = dx / l; N[k * 3 + 1] = 2 * c / l; N[k * 3 + 2] = dz / l;
-      T[k * 2] = a / (nx - 1); T[k * 2 + 1] = b / (nz - 1);
-    }
-    for (let j = 0, k = 0; j < D - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; I.set([a, a + W, a + 1, a + 1, a + W, a + W + 1], k); k += 6; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
-  }
+  mask(bmp) { const t = new THREE.Texture(bmp); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; }
+  geo({ P, N, T, A, I }) { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2], ['aH', A, 2]]) if (a) g.setAttribute(k, new THREE.BufferAttribute(a, n)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g; }
   height(x, z) {
-    const T = this.G.tile, t = this.tiles.get(Math.floor(x / T) + '_' + Math.floor(z / T)); let h, n, m, c, x0, z0;
-    if (t && t.h) { h = t.h; n = m = t.n; c = T / (n - 1); x0 = t.i * T; z0 = t.j * T; } else { h = this.H; n = this.G.nx; m = this.G.nz; c = this.G.cell; x0 = this.G.x0; z0 = this.G.z0; }
-    const u = Math.max(0, Math.min(n - 1.001, (x - x0) / c)), v = Math.max(0, Math.min(m - 1.001, (z - z0) / c)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i;
-    return ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b) * .1 * EX;
+    if (!this.G) return 0; const G = this.G, T = G.tile, t = this.tiles.get(Math.floor(x / T) + '_' + Math.floor(z / T));
+    return EX * (t && t.h ? lerp(t.h, t.n, t.n, (x - t.i * T) * (t.n - 1) / T, (z - t.j * T) * (t.n - 1) / T) : lerp(this.H, G.nx, G.nz, (x - G.x0) / G.cell, (z - G.z0) / G.cell));
   }
 
   // --- detail tiles, loaded near the camera and dropped when far
+  /** Is any of a tile inside the picture? */
+  seen(i, j) {
+    const T = this.G.tile, e = this.vp.elements, y = this.view.y, n = [0, 0, 0, 0, 0]; let k = 0;
+    for (const a of [0, 1]) for (const b of [0, 1]) for (const h of [-60, 500]) { const x = (i + a) * T, z = (j + b) * T, Y = y + h, p = r => e[r] * x + e[r + 4] * Y + e[r + 8] * z + e[r + 12], w = p(3), X = p(0), V = p(1); k++; if (X < -w) n[0]++; if (X > w) n[1]++; if (V < -w) n[2]++; if (V > w) n[3]++; if (w <= 0) n[4]++; }
+    return !n.includes(k);
+  }
+  /** Fetch what the view needs: ground first, then buildings, nearest first, and what's in the picture before what isn't. */
   stream(load) {
-    const v = this.view, T = this.G.tile, want = []; if (v.dist > 26000) { this.trim(new Set(), 14); return; }
+    if (!this.vp || !this.G) return; this.load = load; const v = this.view, T = this.G.tile, want = []; if (v.dist > 26000) { this.trim(new Set(), 14); return; }
     const reach = Math.min(16000, 2600 + v.dist * 1.15), R = Math.ceil(reach / T), fx = v.x - Math.sin(v.yaw) * v.dist * .25, fz = v.z - Math.cos(v.yaw) * v.dist * .25;
     const ci = Math.floor(fx / T), cj = Math.floor(fz / T);
-    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { const k = i + '_' + j; if (!this.has.has(k)) continue; const d = Math.hypot(Math.max(0, Math.abs((i + .5) * T - fx) - T / 2), Math.max(0, Math.abs((j + .5) * T - fz) - T / 2)); if (d < reach) want.push([d, k, i, j]); }
+    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { const k = i + '_' + j; if (!this.has.has(k)) continue; const d = Math.hypot(Math.max(0, Math.abs((i + .5) * T - fx) - T / 2), Math.max(0, Math.abs((j + .5) * T - fz) - T / 2)); if (d < reach) want.push([d + (this.seen(i, j) ? 0 : reach), k, i, j]); }
     want.sort((a, b) => a[0] - b[0]); const cap = this.small ? 7 : 16, keep = want.slice(0, cap); this.trim(new Set(keep.map(q => q[1])), cap + 4);
-    if ((this.busy || 0) < 2) for (const [, k, i, j] of keep) if (!this.tiles.has(k)) { this.tiles.set(k, { i, j }); this.busy = (this.busy || 0) + 1; load(k).then(d => this.tile(k, i, j, d)).catch(() => this.tiles.delete(k)).finally(() => this.busy--); if (this.busy >= 2) break; }
+    const jobs = []; for (const [n, [d, k, i, j]] of keep.entries()) { const t = this.tiles.get(k); if (!t) jobs.push([n + (d >= reach ? 20 : 0), 'tile', k, i, j]); else if (t.mesh && !t.asked) jobs.push([n + 3 + (d >= reach ? 20 : 0), 'blocks', k, i, j]); }
+    jobs.sort((a, b) => a[0] - b[0]); for (const [, kind, k, i, j] of jobs) { if ((this.busy || 0) >= 4) break; this.fetch(kind, k, i, j); }
+    this.settled = !jobs.length && !this.busy;
+  }
+  async fetch(kind, k, i, j) {
+    const T = this.G.tile, t = this.tiles.get(k) || { i, j }; this.tiles.set(k, t); this.busy = (this.busy || 0) + 1; if (kind === 'blocks') t.asked = true;
+    try {
+      const r = await this.load(kind, k, { x0: i * T, z0: j * T, size: T, h: t.h, n: t.n }); if (this.tiles.get(k) !== t) return;
+      if (kind === 'tile') { const m = groundMat(this.mask(r.mask)); m.uniforms.uFine.value = 1; t.h = r.h; t.n = r.n; t.mesh = new THREE.Mesh(this.geo(r.g), m); this.scene.add(t.mesh); this.hole(i, j, true); }
+      else if (r.b) { const u = { value: this.calm ? 1 : 0 }; t.b = new THREE.Mesh(this.geo(r.b), buildingMat(u)); t.b.renderOrder = 3; t.b.geometry.computeBoundingSphere(); this.scene.add(t.b); if (!u.value) (this.rising ||= new Set()).add(u); }
+      this.dirty = true;
+    } catch { if (kind === 'blocks') setTimeout(() => { t.asked = false; }, 4000); else if (this.tiles.get(k) === t) setTimeout(() => { if (!t.mesh) this.tiles.delete(k); }, 4000); } finally { this.busy--; this.stream(this.load); }
   }
   trim(keep, cap) {
     if (this.tiles.size <= cap) return;
-    for (const [k, t] of this.tiles) if (t.mesh && !keep.has(k)) { for (const o of [t.mesh, t.b]) if (o) { this.scene.remove(o); o.geometry.dispose(); } t.mesh.material.uniforms.uMask.value.dispose(); t.mesh.material.dispose(); this.tiles.delete(k); this.hole(t.i, t.j, false); if (this.tiles.size <= cap) break; }
+    for (const [k, t] of this.tiles) if (t.mesh && !keep.has(k)) { for (const o of [t.mesh, t.b]) if (o) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); } t.mesh.material.uniforms.uMask.value.dispose(); this.tiles.delete(k); this.hole(t.i, t.j, false); if (this.tiles.size <= cap) break; }
   }
   hole(i, j, on) {
     const G = this.G, r = G.tile / G.cell, a0 = (i * G.tile - G.x0) / G.cell, b0 = (j * G.tile - G.z0) / G.cell, I = this.base.geometry.index;
     for (let b = b0; b < b0 + r; b++) { if (b < 0 || b >= G.nz - 1) continue; const s = (b * (G.nx - 1) + Math.max(0, a0)) * 6, e = (b * (G.nx - 1) + Math.min(G.nx - 1, a0 + r)) * 6; if (on) I.array.fill(0, s, e); else I.array.set(this.idx0.subarray(s, e), s); }
     I.needsUpdate = true;
-  }
-  async tile(k, i, j, d) {
-    const T = this.G.tile, t = this.tiles.get(k); if (!t) return; const h = new Uint16Array(bytes(d.h).buffer), bmp = await image(d.mask);
-    const tex = new THREE.Texture(bmp); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 8; tex.needsUpdate = true;
-    const mat = groundMat(tex); mat.uniforms.uFine.value = 1; t.mesh = new THREE.Mesh(this.grid(d.n, d.n, T / (d.n - 1), i * T, j * T, h, 1), mat); t.h = h; t.n = d.n; this.scene.add(t.mesh); this.hole(i, j, true);
-    if (d.pts) { t.b = new THREE.Mesh(this.blocks(d, i * T, j * T), buildingMat); t.b.renderOrder = 3; this.scene.add(t.b); }
-    this.dirty = true;
-  }
-  blocks(d, x0, z0) {
-    const pt = new Int16Array(bytes(d.pts).buffer), M = new Uint16Array(bytes(d.meta).buffer), n = pt.length / 2, P = new Float32Array(n * 6), A = new Float32Array(n * 4), I = [];
-    for (let q = 0, o = 0; q < M.length; q += 3) {
-      const c = M[q], ht = M[q + 1] * .1, b = M[q + 2] * .1 * EX, ring = [];
-      for (let k = 0; k < c; k++) { const x = x0 + pt[(o + k) * 2] / 4, z = z0 + pt[(o + k) * 2 + 1] / 4, v = (o + k) * 2; ring.push(new THREE.Vector2(x, z)); P.set([x, b - 6, z, x, b + ht, z], v * 3); A.set([ht, b, ht, b], v * 2); const w = (o + (k + 1) % c) * 2; I.push(v, v + 1, w, w, v + 1, w + 1); }
-      const T = c === 4 ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(ring, []); for (const [a, e, f] of T) I.push((o + a) * 2 + 1, (o + e) * 2 + 1, (o + f) * 2 + 1); o += c;
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aH', new THREE.BufferAttribute(A, 2)); g.setIndex(I); g.computeBoundingSphere(); return g;
   }
   /** A few silhouettes that tell you where you are. */
   icons() {
@@ -189,7 +177,7 @@ export class World {
     this.rail = new THREE.Scene(); this.over = new Fleet(this.rail, U, FOG, OUT, max, { over: true });   // drawn last, on top of the city
   }
   /** Vehicle scale: true size close up. Further out, trains keep a readable width on screen. */
-  get grow() { const v = this.view, px = this.w < 700 ? 12.5 : 13, m = v.dist * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.h; return Math.max(1, m * px * (v.dist > 9000 ? Math.max(.5, 1 - (v.dist - 9000) / 26000) : 1) / 3.2); }
+  get grow() { const v = this.view, px = this.w < 700 ? 12.5 : 13, m = v.dist * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.h; return Math.max(1, m * px * (v.dist > 9000 ? Math.max(this.bold ? .85 : .5, 1 - (v.dist - 9000) / 26000) : 1) / 3.2); }
   begin() { this.gw = this.grow; this.far = this.gw > 2.4; this.near.begin(); this.over.begin(); const s = U.uSun.value; this.over.shade.material.uniforms.uSoft.value = Math.min(1, Math.max(.25, 14000 / this.view.dist)); this.cast = [-s.x / Math.max(.5, s.y), -s.z / Math.max(.5, s.y)]; }
   /** Draw a trip's cars along its shape from the nose at distance d. */
   train(shape, d, lane, r, col, front) {
@@ -223,6 +211,7 @@ export class World {
     const el = Math.max(.32, Math.min(1.1, Math.abs(alt) * Math.PI / 180)), az = alt > -6 ? ha : .7; U.uSun.value.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize(); this.alt = alt;
   }
   frame(dt, t) {
+    if (this.rising) for (const u of this.rising) { u.t = Math.min(1, (u.t || 0) + dt / 1.1); u.value = 1 - (1 - u.t) ** 3; if (u.t === 1) this.rising.delete(u); }   // new buildings come up out of the ground
     const v = this.view, g = this.goal, k = this.snapCam ? 1 : 1 - Math.exp(-dt * 7); this.snapCam = false;
     let dy = g.yaw - v.yaw; if (Math.abs(dy) > Math.PI) v.yaw += Math.round(dy / (2 * Math.PI)) * 2 * Math.PI; 
     for (const q of ['x', 'z', 'yaw', 'pitch']) v[q] += (g[q] - v[q]) * k; v.dist *= (g.dist / v.dist) ** k; const y = this.height(v.x, v.z); v.y += (y - v.y) * (Math.abs(y - v.y) > 400 ? 1 : k);
@@ -232,6 +221,8 @@ export class World {
     U.uCam.value.copy(cam.position); U.uFog.value = 1 / (v.dist * 3.4 + 9000); U.uTime.value = t % 1000;
     U.uW.value = Math.max(3, v.dist * (this.w < 700 ? .0036 : .0026)); U.uLW.value = Math.max(4, U.uW.value * 1.12); if (this.wideW) this.wideW.value = U.uW.value * 2.5; if (this.hiW) this.hiW.value = U.uW.value * 1.5;
   }
+  /** Prepare the building shader ahead of time, so the first tile doesn't make the map stutter. */
+  warm() { const s = new THREE.Scene(); s.add(new THREE.Mesh(this.geo({ P: new Float32Array(9), A: new Float32Array(6), I: new Uint32Array(3) }), buildingMat({ value: 1 }))); this.r.compileAsync(s, this.cam).catch(() => {}); }
   render() { const r = this.r; r.autoClear = true; r.render(this.scene, this.cam); r.autoClear = false; r.clearDepth(); r.render(this.rail, this.cam); }
   /** World point to CSS pixels; null when behind the camera. */
   project(x, y, z, o) { const e = this.vp.elements, w = e[3] * x + e[7] * y + e[11] * z + e[15]; if (w <= 0) return null; o.x = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / w * .5 + .5) * this.w; o.y = (.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w * .5) * this.h; o.w = w; return o; }
