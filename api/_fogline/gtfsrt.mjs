@@ -24,7 +24,7 @@ export function decodeFeed(buf) {
     if (f !== 2) continue; const E = fields(v), id = str(E, 1), tu = get(E, 3), vp = get(E, 4), al = get(E, 5);
     if (tu) { const T = fields(tu); out.trips.push({ trip: trip(sub(T, 1)), stops: T.filter(q => q[0] === 2).map(q => { const S = fields(q[1]), a = sub(S, 2), d = sub(S, 3), ev = x => x.length ? { delay: get(x, 1), time: get(x, 2) } : null; return { seq: get(S, 1), stop: str(S, 4), arr: ev(a), dep: ev(d), rel: get(S, 5) || 0 }; }) }); }
     if (vp) { const V = fields(vp), p = sub(V, 2); out.vehicles.push({ id: str(sub(V, 8), 1) || id, trip: trip(sub(V, 1)), lat: get(p, 1), lon: get(p, 2), bearing: get(p, 3), ts: get(V, 5) || 0 }); }
-    if (al) { const A = fields(al); out.alerts.push({ id, title: text(A, 10), text: text(A, 11), when: A.filter(q => q[0] === 1).map(q => { const P = fields(q[1]); return [get(P, 1) || 0, get(P, 2) || Infinity]; }), about: A.filter(q => q[0] === 5).map(q => { const P = fields(q[1]); return { agency: str(P, 1), route: str(P, 2) }; }) }); }
+    if (al) { const A = fields(al); out.alerts.push({ id, e: get(A, 7) || 0, title: text(A, 10), text: text(A, 11), when: A.filter(q => q[0] === 1).map(q => { const P = fields(q[1]); return [get(P, 1) || 0, get(P, 2) || Infinity]; }), about: A.filter(q => q[0] === 5).map(q => { const P = fields(q[1]); return { agency: str(P, 1), route: str(P, 2) }; }) }); }
   }
   return out;
 }

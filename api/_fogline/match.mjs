@@ -62,7 +62,9 @@ export class Matcher {
     }
     for (const [, V, t, p] of pairs.sort((a, b) => a[0] - b[0])) if (!V.done && !used.has(t)) { V.done = 1; used.add(t); this.place(T, t, p); count(V.a, 'guessed'); }
     for (const V of lost) if (!V.done) { if (V.a === 'muni' && V.rid) loose.push({ r: 'M' + V.rid, d: V.dir || 0, x: Math.round(V.x), z: Math.round(V.z), bus: this.nets[1][0].routes.some(r => r.id === 'M' + V.rid) ? 1 : 0 }); count(V.a, 'unmatched'); }
-    const alerts = []; for (const [ag, f] of feeds.alerts) for (const al of f.alerts) { if (al.when.length && !al.when.some(([s, e]) => now / 1000 >= s && now / 1000 <= e)) continue; const A = new Set(al.about.map(q => AG[PREFIX[q.agency]] || AG[PREFIX[q.route.split(':')[0]]]).filter(Boolean)); const agency = AG[ag] || [...A][0]; if (agency && al.title + al.text && !alerts.some(q => q.agency === agency && q.title === al.title)) alerts.push({ agency, title: al.title || al.text, text: al.text }); }
+    const alerts = []; for (const [ag, f] of feeds.alerts) for (const al of f.alerts) { if (al.when.length && !al.when.some(([s, e]) => now / 1000 >= s && now / 1000 <= e)) continue; const A = new Set(al.about.map(q => AG[PREFIX[q.agency]] || AG[PREFIX[q.route.split(':')[0]]]).filter(Boolean)); const agency = AG[ag] || [...A][0]; if (!agency || !(al.title + al.text)) continue;
+      const r = [...new Set(al.about.map(q => q.route).filter(Boolean).map(q => agency[0] + q.replace(/^[A-Z0-9]{2}:/, '')))], same = alerts.find(q => q.agency === agency && q.title === (al.title || al.text) && q.text === al.text);
+      if (same) same.r = [...new Set([...same.r, ...r])]; else alerts.push({ agency, title: al.title || al.text, text: al.text, r, e: al.e || 0 }); }
     const thin = d => { let v = null; return d.filter(q => v === null || Math.abs(q[1] - v) >= 20 ? (v = q[1], true) : false); };
     return { trips: [...T].filter(([t]) => t.start < this.t + 5400).map(([t, q]) => [t.key, thin(q.d), q.how]), cancelled, vehicles: loose, alerts, stat };
   }

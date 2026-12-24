@@ -25,13 +25,22 @@ svg{display:block}
 #panel{position:fixed;top:16px;left:16px;width:372px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:var(--bg);border-radius:18px;box-shadow:var(--shade);z-index:5;overflow:hidden}
 #grab{display:none}
 #scroll{overflow:auto;overscroll-behavior:contain;padding:0 18px 16px;scrollbar-width:thin}
-#cars{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:12px 12px 9px;flex:none;overflow:hidden}
+#cars{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px 10px 11px;flex:none;overflow:hidden}
 #cars::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:8px;background:linear-gradient(var(--mute),var(--mute)) 0 0/100% 2px no-repeat,repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 18px) 0 4px/100% 4px no-repeat}
-#cars button{position:relative;z-index:1;border-radius:12px}#cars svg{width:100%;height:auto;overflow:visible}
-#cars text{font:700 17px/1 "Barlow Condensed",Barlow,sans-serif;fill:#fff;letter-spacing:.3px}
-#cars .car,#cars .whl{transition:opacity .25s,filter .25s}#cars .whl circle:first-child{stroke:var(--mute);stroke-width:.8}#cars .win{fill:#33424a;transition:fill .3s}#cars .lamp{fill:#7f8b91;transition:fill .3s}#cars .beam{opacity:0;transition:opacity .4s}
-#cars svg{transform-origin:50% 100%;transition:transform .3s cubic-bezier(.2,1.6,.4,1)}#cars [aria-pressed=false] svg{transform:scale(.86)}#cars [aria-pressed=false] .car{filter:saturate(.8);opacity:.72}#cars [aria-pressed=false]:hover .car{filter:none;opacity:1}#cars [aria-pressed=true]:hover svg{transform:scale(1.04)}
-#cars [aria-pressed=true] .win{fill:#ffd57a}#cars [aria-pressed=true] .lamp{fill:#fff3c9}#cars [aria-pressed=true] .beam{opacity:1}
+/* The chosen train is painted, lit and standing at a coloured platform; the other two are bare outlines with coloured names. */
+[data-do="sys:BART"]{--c:#0f7dbd;--n:#0b6599}[data-do="sys:Caltrain"]{--c:#c8102e;--n:#b30e29}[data-do="sys:Muni"]{--c:#c2481c;--n:#a83c14}
+[data-mode=night] [data-do="sys:BART"]{--n:#6cc0f0}[data-mode=night] [data-do="sys:Caltrain"]{--n:#ff8f9d}[data-mode=night] [data-do="sys:Muni"]{--n:#ffa06f}
+#cars button{position:relative;z-index:1;border-radius:12px;padding:6px 5px 0}#cars svg{width:100%;height:auto;overflow:visible}
+#cars button::before,#cars button::after{content:"";position:absolute;left:0;right:0;background:var(--c);transition:opacity .25s,transform .3s}
+#cars button::before{top:0;bottom:0;z-index:-1;border-radius:12px 12px 0 0;opacity:.17}[data-mode=night] #cars button::before{opacity:.34}
+#cars button::after{bottom:-5px;height:6px;border-radius:0 0 4px 4px}
+#cars [aria-pressed=false]::before{opacity:0!important}#cars [aria-pressed=false]::after{opacity:0;transform:scaleX(.3)}
+#cars text{font:700 17px/1 "Barlow Condensed",Barlow,sans-serif;fill:#fff;letter-spacing:.3px;transition:fill .25s}
+#cars .sh,#cars .gl,#cars .bd,#cars .rf,#cars .jt,#cars .whl circle{transition:fill .25s}#cars .bd{fill:var(--c)}#cars .whl circle:first-child{stroke:var(--mute);stroke-width:.8}#cars .win{fill:#ffd57a;transition:fill .3s}#cars .lamp{fill:#fff3c9;transition:fill .3s}#cars .beam{transition:opacity .4s}
+#cars svg{transform-origin:50% 100%;transition:transform .3s cubic-bezier(.2,1.6,.4,1)}#cars [aria-pressed=false] svg{transform:scale(.84)}#cars [aria-pressed=false]:hover svg{transform:scale(.92)}
+#cars [aria-pressed=false]{--sh:#f3f6f6;--gl:#b9c4c8;--ol:#8fa0a7}[data-mode=night] #cars [aria-pressed=false]{--sh:#1d303a;--gl:#46606c;--ol:#6d8791}
+#cars [aria-pressed=false] :is(.sh,.bd,.rf){fill:var(--sh)}#cars [aria-pressed=false] .sh{stroke:var(--ol);stroke-width:2.4}#cars [aria-pressed=false] :is(.gl,.win,.lamp,.jt){fill:var(--gl)}#cars [aria-pressed=false] text{fill:var(--n)}#cars [aria-pressed=false] .beam{opacity:0}
+#cars [aria-pressed=false] .whl circle{fill:var(--gl)}#cars [aria-pressed=false] .whl circle:first-child{fill:var(--sh);stroke:var(--ol);stroke-width:1.6}#cars [aria-pressed=false] .whl path{stroke:var(--gl)}
 #cars .roll svg{animation:pull 1s cubic-bezier(.16,.9,.3,1)}#cars .roll .whl{animation:spin 1s cubic-bezier(.16,.9,.3,1)}#cars .roll .car{animation:rock .5s .55s ease-out}
 @keyframes pull{from{transform:translateX(-34px) scale(.86)}}@keyframes spin{from{transform:rotate(-400deg)}}@keyframes rock{40%{transform:translateY(-1.5px) rotate(-.7deg)}75%{transform:translateY(.5px) rotate(.3deg)}}
 #cars .car{transform-origin:57px 50px}
@@ -59,6 +68,11 @@ svg{display:block}
 .stop+.stop{border-top:1px solid var(--line);margin-top:8px}
 .stop>button:first-child{display:flex;align-items:baseline;gap:8px;width:100%;min-height:44px;padding-top:11px}.stop>button b{font-size:18px;font-weight:700}.stop small,.mute{color:var(--mute);font-size:14px}
 #body h2{font-size:15px;font-weight:700;margin:18px 0 4px}
+.stop h3{font-size:14px;font-weight:600;color:var(--mute);margin:4px 0 0}.stop h3:not(:first-of-type){margin-top:8px}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:2px}.foot .src{margin:0}.foot button{min-height:44px;font-size:14px;font-weight:600;color:var(--mute);white-space:nowrap}.foot button::after{content:" ›"}.foot button:hover{color:var(--ink)}
+.note{--k:#8a979d;display:block;width:100%;border-radius:10px;padding:10px 12px 10px 15px;margin:6px 0;background:linear-gradient(var(--k),var(--k)) 0 0/5px 100% no-repeat,color-mix(in srgb,var(--k) 13%,var(--bg))}.note.stopped{--k:#d9322b}.note.delay{--k:#e8940f}.note b{font-weight:600;overflow-wrap:anywhere}.note small{display:block;color:var(--mute);font-size:14px;margin-top:3px;overflow-wrap:anywhere}
+.note.line{display:flex;align-items:center;gap:8px;min-height:44px;padding-top:6px;padding-bottom:6px;margin:8px 0 2px}.note.line b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.note.line i{font-style:normal;font-weight:600;color:var(--mute)}
+.ok{margin-top:14px;font-weight:600}.dep .m.late b{font-size:18px}
 .dep{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;min-height:46px;padding:4px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:10px}
 .dep .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}.dep small{color:var(--mute);font-size:14px;display:block}
 .dep .m{font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}.dep .m b{font-size:20px;font-weight:700}.dep .m i{font-style:normal;color:var(--mute);font-size:15px;display:inline-block;min-width:32px}

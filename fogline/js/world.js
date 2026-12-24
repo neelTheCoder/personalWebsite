@@ -1,8 +1,8 @@
 // The 3D scene: terrain, buildings, tracks and trains.
-import * as THREE from '../vendor/three.js?v=c3abf8df17';
-import { along } from './sim.js?v=c3abf8df17';
-import { Fleet, stock } from './fleet.js?v=c3abf8df17';
-import { EX, lerp } from './tiles.js?v=c3abf8df17';
+import * as THREE from '../vendor/three.js?v=683150bf60';
+import { Fleet, stock } from './fleet.js?v=683150bf60';
+import { Rails, place, half } from './rails.js?v=683150bf60';
+import { EX, lerp } from './tiles.js?v=683150bf60';
 export { EX };
 
 const V3 = THREE.Vector3, C = h => new THREE.Color(h);
@@ -22,7 +22,7 @@ export function sunHeight(ymd, sec) {                    // good to about a degr
   return { alt: Math.asin(s) * 180 / Math.PI, ha };
 }
 
-const U = { uLand: { value: C(0) }, uPark: { value: C(0) }, uRoad: { value: C(0) }, uWater: { value: C(0) }, uDeep: { value: C(0) }, uWall: { value: C(0) }, uRoof: { value: C(0) }, uSky: { value: C(0) }, uSunC: { value: C(0) }, uSun: { value: new V3(.4, .8, .3) }, uAmb: { value: .6 }, uDir: { value: .5 }, uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uW: { value: 20 }, uLW: { value: 20 }, uCam: { value: new V3() }, uDim: { value: 0 }, uCut: { value: 0 }, uAt: { value: new V3() } };
+const U = { uLand: { value: C(0) }, uPark: { value: C(0) }, uRoad: { value: C(0) }, uWater: { value: C(0) }, uDeep: { value: C(0) }, uWall: { value: C(0) }, uRoof: { value: C(0) }, uSky: { value: C(0) }, uSunC: { value: C(0) }, uSun: { value: new V3(.4, .8, .3) }, uAmb: { value: .6 }, uDir: { value: .5 }, uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uW: { value: 20 }, uLW: { value: 20 }, uCam: { value: new V3() }, uDim: { value: 0 }, uCut: { value: 0 }, uAt: { value: new V3() }, uG: { value: 1 }, uUp: { value: 1 }, uNear: { value: 0 }, uPx: { value: 1 }, uSide: { value: 0 } };
 const FOG = `uniform vec3 uSky,uCam;uniform float uFog;vec3 fogged(vec3 c,vec3 p){float d=distance(p,uCam)*uFog;return mix(c,uSky,1.-exp(-d*d));}`;
 const OUT = `
 #include <colorspace_fragment>
@@ -55,14 +55,16 @@ const buildingMat = grow => new THREE.ShaderMaterial({
     gl_FragColor=vec4(fogged(c,vP),1.);${OUT}}`,
 });
 
-const trackMat = col => new THREE.ShaderMaterial({
-  uniforms: { ...U, uC: { value: C(col) }, uOn: { value: 1 }, uLane: { value: 0 }, uCap: { value: 260 } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
-  vertexShader: `attribute vec2 aN;attribute vec3 aS;uniform float uW,uLane,uLW,uCap;varying float vS,vD,vT;varying vec3 vP;void main(){vec3 p=position;p.xz+=aN*(uLane*min(uLW,uCap)+uW*aS.x*.5);p.y+=2.;vS=aS.x;vD=aS.y;vT=aS.z;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-  fragmentShader: `uniform vec3 uC,uLand,uWall;uniform float uW,uOn,uNight;varying float vS,vD,vT;varying vec3 vP;${FOG}
-  void main(){if(vT>.5&&fract(vD/(uW*4.2))  >.7)discard;vec3 c=mix(uC,uC*.72,uNight*.55);c=mix(c,c*.55,smoothstep(.62,.8,abs(vS)));float near=1.-smoothstep(3.4,6.,uW),rail=smoothstep(.36,.42,abs(vS))-smoothstep(.54,.6,abs(vS));c=mix(c,mix(mix(uLand*.78,c,.22),c*1.05,rail),near);
-    c=mix(mix(uLand,uWall,.5),c,mix(.13,vT>.5?.72:1.,uOn));gl_FragColor=vec4(fogged(c,vP),1.);${OUT}}`,
+// Lines as ribbons, for the city view. Up close they fade out and rails.js draws the track itself.
+const trackMat = (col, fade = 0) => new THREE.ShaderMaterial({ blending: 5, blendSrcAlpha: 200, blendDstAlpha: 201,
+  uniforms: { ...U, uC: { value: C(col) }, uOn: { value: 1 }, uLane: { value: 0 }, uCap: { value: 260 }, uFade: { value: fade }, uOwn: { value: 0 } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: `attribute vec2 aN;attribute vec3 aS;uniform float uW,uLane,uLW,uCap,uOwn,uSide;varying float vS,vD,vT;varying vec3 vP;void main(){vec3 p=position;p.xz+=aN*(uLane*min(uLW,uCap)+uOwn*uSide+uW*aS.x*.5);p.y+=2.;vS=aS.x;vD=aS.y;vT=aS.z;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+  fragmentShader: `uniform vec3 uC,uLand,uWall;uniform float uW,uOn,uNight,uNear,uFade;varying float vS,vD,vT;varying vec3 vP;${FOG}
+  void main(){if(vT>.5&&fract(vD/(uW*4.2))  >.7)discard;vec3 c=mix(uC,uC*.72,uNight*.55);c=mix(c,c*.55,smoothstep(.62,.8,abs(vS)));
+    c=mix(mix(uLand,uWall,.5),c,mix(.13,vT>.5?.72:1.,uOn));float a=1.-uFade*uNear;if(a<.01)discard;gl_FragColor=vec4(fogged(c,vP),a);${OUT}}`,
 });
 
+const lerp1 = (a, b, t) => a + (b - a) * t;
 // Parallel lines sit side by side; the gap stops growing when the whole city is in view.
 export const cap = r => r.a === 'Muni' ? 55 : 260;
 
@@ -156,18 +158,20 @@ export class World {
         }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(N, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 3)); g.setIndex(I);
-      const m = new THREE.Mesh(g, trackMat(r.a === 'Caltrain' ? '#d8334a' : r.c)); m.material.uniforms.uLane.value = r.l; m.material.uniforms.uCap.value = cap(r); m.renderOrder = r.m === 'bus' ? 1 : 2; m.frustumCulled = false; m.userData = { route: r, net }; this.scene.add(m); this.tracks.push(m);
+      const m = new THREE.Mesh(g, trackMat(r.a === 'Caltrain' ? '#d8334a' : r.c, r.m === 'bus' ? 0 : 1)); m.material.uniforms.uLane.value = r.l; m.material.uniforms.uCap.value = cap(r); m.renderOrder = r.m === 'bus' ? 1 : 2; m.frustumCulled = false; m.userData = { route: r, net }; this.scene.add(m); this.tracks.push(m);
     }
   }
+  /** The track itself, built once the map is up. */
+  addRails(net) { this.rails = new Rails(this.scene, net, U, FOG, OUT); }
   /** Highlight ribbon for a planned trip or a followed train: list of [shape, from, to, colour] or straight walks. */
   route(parts) {
     if (this.hi) for (const m of this.hi) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } this.hi = [];
     for (const p of parts || []) {
-      const pts = []; if (p.shape) { const n = Math.max(2, Math.ceil((p.to - p.from) / 45)), o = {}; for (let i = 0; i <= n; i++) { along(p.shape, p.from + (p.to - p.from) * i / n, o); pts.push([o.x, o.h * EX, o.z, o.dx, o.dz]); } }
+      const pts = []; if (p.shape) { const n = Math.max(2, Math.ceil((p.to - p.from) / 45)), o = {}; for (let i = 0; i <= n; i++) { place(p.shape, p.from + (p.to - p.from) * i / n, o); pts.push([o.x, o.h * EX, o.z, o.dx, o.dz]); } }
       else { const n = Math.max(2, Math.ceil(Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z) / 25)), L = Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z) || 1; for (let i = 0; i <= n; i++) { const x = p.a.x + (p.b.x - p.a.x) * i / n, z = p.a.z + (p.b.z - p.a.z) * i / n; pts.push([x, this.height(x, z), z, (p.b.x - p.a.x) / L, (p.b.z - p.a.z) / L]); } }
       const P = [], N = [], S = [], I = []; let d = 0; pts.forEach((q, i) => { if (i) d += Math.hypot(q[0] - pts[i - 1][0], q[2] - pts[i - 1][2]); for (const e of [-1, 1]) { P.push(q[0], q[1] + 1, q[2]); N.push(-q[4], q[3]); S.push(e, d, p.shape ? 0 : 1); } if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k, k - 1, k + 1); } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(N, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 3)); g.setIndex(I);
-      const m = new THREE.Mesh(g, trackMat(p.color)); m.material.uniforms.uLane.value = p.lane || 0; m.material.uniforms.uCap.value = p.cap || 260; m.material.uniforms.uW = p.wide ? this.wideW ||= { value: 1 } : this.hiW ||= { value: 1 }; m.renderOrder = p.under ? 1.5 : 2.5; m.frustumCulled = false; this.scene.add(m); this.hi.push(m);
+      const m = new THREE.Mesh(g, trackMat(p.color, p.shape ? p.wide ? .6 : .78 : 0)); m.material.uniforms.uLane.value = p.lane || 0; m.material.uniforms.uCap.value = p.cap || 260; m.material.uniforms.uOwn.value = p.r && p.r.m !== 'bus' ? stock(p.r)[2] : 0; m.material.uniforms.uW = p.wide ? this.wideW ||= { value: 1 } : this.hiW ||= { value: 1 }; m.renderOrder = p.under ? 1.5 : 2.5; m.frustumCulled = false; this.scene.add(m); this.hi.push(m);
     }
   }
 
@@ -178,15 +182,18 @@ export class World {
   }
   /** Vehicle scale: true size close up. Further out, trains keep a readable width on screen. */
   get grow() { const v = this.view, px = this.w < 700 ? 12.5 : 13, m = v.dist * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.h; return Math.max(1, m * px * (v.dist > 9000 ? Math.max(this.bold ? .85 : .5, 1 - (v.dist - 9000) / 26000) : 1) / 3.2); }
-  begin() { this.gw = this.grow; this.far = this.gw > 2.4; this.near.begin(); this.over.begin(); const s = U.uSun.value; this.over.shade.material.uniforms.uSoft.value = Math.min(1, Math.max(.25, 14000 / this.view.dist)); this.cast = [-s.x / Math.max(.5, s.y), -s.z / Math.max(.5, s.y)]; }
+  begin() { this.far = this.gw > 2.4; this.near.begin(); this.over.begin(); this.near.night = this.over.night = U.uNight.value > .05; const s = U.uSun.value; this.over.shade.material.uniforms.uSoft.value = Math.min(1, Math.max(.25, 14000 / this.view.dist)); this.cast = [-s.x / Math.max(.5, s.y), -s.z / Math.max(.5, s.y)]; }
   /** Draw a trip's cars along its shape from the nose at distance d. */
   train(shape, d, lane, r, col, front) {
-    const [n, L, W, H, end, mid, few] = r._st ||= stock(r), g = r.m === 'bus' ? Math.max(1, this.gw * .6) : this.gw, k1 = Math.min(1, Math.max(0, (g - 1) / 3)), gl = 1 + (g - 1) * (n > 2 ? .5 : n > 1 ? .62 : .78);
-    const cars = this.view.dist > 16000 ? Math.min(2, few) : Math.max(few, Math.round(n + (few - n) * k1)), len = L * gl, w = W * g, h = H * g * (1 - .12 * k1), o = this.tmp, E = this.m.elements, off = lane * Math.min(U.uLW.value, cap(r));
+    const [n, L, W, H, end, middle, few] = r._st ||= stock(r), g = r.m === 'bus' ? Math.max(1, this.gw * .6) : this.gw, k1 = Math.min(1, Math.max(0, (g - 1) / 3)), gl = 1 + (g - 1) * (n > 2 ? .5 : n > 1 ? .62 : .78);
+    const cars = this.view.dist > 16000 ? Math.min(2, few) : Math.max(few, Math.round(n + (few - n) * k1)), len = L * gl, w = W * g, h = H * g * (1 - .12 * k1), o = this.tmp, E = this.m.elements, off = lane * Math.min(U.uLW.value, cap(r)) + (r.m === 'bus' ? 0 : W * g * this.apart), T = cars * len, p = this.tmp2 ||= {}, bend = g < 6;
+    d = Math.max(Math.min(T, shape.len), Math.min(shape.len, d + T / 2));                                    // the train is centred on its spot
     for (let k = 0; k < cars; k++) {
-      along(shape, Math.max(len * .5, Math.min(shape.len - len * .5, d - (k + .5) * len)), o); const x = o.x - o.dz * off, z = o.z + o.dx * off, y = o.h * EX + 2.2, dy = o.dh * EX, q = 1 / Math.hypot(1, dy), last = k === cars - 1 && cars > 1, f = last ? -1 : 1, ln = len * .985 * f;
+      const mid = Math.max(len * .5, Math.min(shape.len - len * .5, d - (k + .5) * len)); place(shape, mid, o);
+      if (bend) { const tun = o.tunnel; place(shape, mid - len * .34, p); const x0 = p.x - p.dz * off, z0 = p.z + p.dx * off, h0 = p.h; place(shape, mid + len * .34, o); const x1 = o.x - o.dz * off, z1 = o.z + o.dx * off, l = Math.hypot(x1 - x0, z1 - z0); if (l > len * .3) { o.dx = (x1 - x0) / l; o.dz = (z1 - z0) / l; o.dh = (o.h - h0) / l; o.x = (x0 + x1) / 2 + o.dz * off; o.z = (z0 + z1) / 2 - o.dx * off; o.h = (o.h + h0) / 2; } else place(shape, mid, o); o.tunnel = tun; }   // each car sits on its two bogies, so it follows curves
+      const x = o.x - o.dz * off, z = o.z + o.dx * off, y = o.h * EX + 2.2, dy = o.dh * EX, q = 1 / Math.hypot(1, dy), last = k === cars - 1 && cars > 1, f = last ? -1 : 1, ln = len * .985 * f;
       E[0] = o.dz * w * f; E[1] = 0; E[2] = -o.dx * w * f; E[4] = -o.dx * dy * q * h; E[5] = q * h; E[6] = -o.dz * dy * q * h; E[8] = o.dx * q * ln; E[9] = dy * q * ln; E[10] = o.dz * q * ln; E[12] = x; E[13] = y; E[14] = z; E[3] = E[7] = E[11] = 0; E[15] = 1;
-      const top = this.far || o.tunnel || front; (top ? this.over : this.near).add(!k || last ? end : mid, E, col, o.tunnel ? null : this.cast);
+      const top = this.far || o.tunnel || front; (top ? this.over : this.near).add(!k || last ? end : middle, E, col, o.tunnel ? null : this.cast, !k ? 1 : last ? -1 : 0);
       if (!k) { o.px = x; o.pz = z; o.py = y + h; o.sx = o.dx; o.sz = o.dz; }
     }
     return o;
@@ -219,7 +226,9 @@ export class World {
     const low = this.height(cam.position.x, cam.position.z) + 12; if (cam.position.y < low) cam.position.y = low; cam.lookAt(v.x, v.y, v.z);
     cam.near = Math.max(2, v.dist * .12); cam.far = v.dist * 14 + 30000; U.uCut.value = this.cut ? v.dist * .3 : 0; U.uAt.value.set(v.x, v.y + 3, v.z); cam.setViewOffset(this.w, this.h, this.ox || 0, this.oy || 0, this.w, this.h); cam.updateMatrixWorld(); this.vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     U.uCam.value.copy(cam.position); U.uFog.value = 1 / (v.dist * 3.4 + 9000); U.uTime.value = t % 1000;
-    U.uW.value = Math.max(3, v.dist * (this.w < 700 ? .0036 : .0026)); U.uLW.value = Math.max(4, U.uW.value * 1.12); if (this.wideW) this.wideW.value = U.uW.value * 2.5; if (this.hiW) this.hiW.value = U.uW.value * 1.5;
+    U.uW.value = Math.max(3, v.dist * (this.w < 700 ? .0036 : .0026)); const G = this.gw = this.grow, q = Math.max(0, Math.min(1, (G - 2.6) / 5)), near = this.close = this.rails ? 1 - q * q * (3 - 2 * q) : 0;
+    U.uG.value = G; U.uUp.value = G * (1 - .12 * Math.min(1, (G - 1) / 3)); U.uNear.value = near; U.uPx.value = v.dist * 2 * Math.tan(cam.fov * Math.PI / 360) / this.h; this.apart = .57 + .33 * near;
+    U.uLW.value = Math.max(4, U.uW.value * 1.12) * (1 - near); if (this.rails) this.rails.frame(v.x, v.z, near, G, this.apart); U.uSide.value = near * G * this.apart; if (this.wideW) this.wideW.value = lerp1(U.uW.value * 2.5, G * 4.9, near); if (this.hiW) this.hiW.value = lerp1(U.uW.value * 1.5, G * 3.7, near);
   }
   /** Prepare the building shader ahead of time, so the first tile doesn't make the map stutter. */
   warm() { const s = new THREE.Scene(); s.add(new THREE.Mesh(this.geo({ P: new Float32Array(9), A: new Float32Array(6), I: new Uint32Array(3) }), buildingMat({ value: 1 }))); this.r.compileAsync(s, this.cam).catch(() => {}); }
