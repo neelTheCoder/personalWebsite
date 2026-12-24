@@ -1,8 +1,8 @@
 // The 3D scene: terrain, buildings, tracks and trains.
-import * as THREE from '../vendor/three.js?v=40a96d18af';
-import { Fleet, stock } from './fleet.js?v=40a96d18af';
-import { Rails, place, half } from './rails.js?v=40a96d18af';
-import { EX, lerp } from './tiles.js?v=40a96d18af';
+import * as THREE from '../vendor/three.js?v=f291df4d5d';
+import { Fleet, stock } from './fleet.js?v=f291df4d5d';
+import { Rails, place, half } from './rails.js?v=f291df4d5d';
+import { EX, lerp } from './tiles.js?v=f291df4d5d';
 export { EX };
 
 const V3 = THREE.Vector3, C = h => new THREE.Color(h);
@@ -69,7 +69,7 @@ const lerp1 = (a, b, t) => a + (b - a) * t, ease = (a, b, t) => { const q = Math
 /** A smooth path from a to b, leaving at speed m and arriving at speed n. */
 const glideTo = (a, m, b, n, t) => { const u = t * t, w = u * t; return a * (2 * w - 3 * u + 1) + m * (w - 2 * u + t) + b * (3 * u - 2 * w) + n * (w - u); };
 // The Golden Gate Bridge's south tower, the way south along the deck, how far back the opening starts and how fast it passes. Then the seconds it takes to cross and to climb.
-const GATE = { x: -4975, z: -4850, dx: .15, dz: .989, run: 2250, v: 2300 }, CROSS = 1.65, CLIMB = 2.25;
+const GATE = { x: -4975, z: -4850, dx: .15, dz: .989, run: 2250, v: 2300 }, CROSS = 1.65, CLIMB = 2.25, PACE = 1.5;   // PACE: how many times faster than those times it plays, so 2.6 seconds in all
 /** Up, down, and a smaller second bounce, over three quarters of a second. */
 const bounce = t => t <= 0 || t >= .78 ? 0 : t < .46 ? Math.sin(Math.PI * t / .46) : .34 * Math.sin(Math.PI * (t - .46) / .32);
 function drop() { this.array = null; }                 // the graphics card has its own copy by then
@@ -261,7 +261,7 @@ export class World {
   skip() { if (this.flight) this.flight.go = this.flight.fast = true; }
   /** Moves the camera along that flight. It ends exactly where the map would have put it, even if that has moved on the way. */
   soar(dt) {
-    const F = this.flight, cam = this.cam, to = cam.position.clone(), g = GATE, v = this.view; if (F.go) F.t += dt * (F.fast ? 5 : 1); else F.near = Math.min(250, F.near + dt * 40); const t = F.t; if (t >= CROSS + CLIMB) { this.flight = null; U.uBank.value = 0; return; }
+    const F = this.flight, cam = this.cam, to = cam.position.clone(), g = GATE, v = this.view; if (F.go) F.t += dt * (F.fast ? 5 : PACE); else F.near = Math.min(250, F.near + dt * 40); const t = F.t; if (t >= CROSS + CLIMB) { this.flight = null; U.uBank.value = 0; return; }
     if (t < CROSS) { const d = glideTo(F.near - g.run, 500 * CROSS, 0, g.v * CROSS, t / CROSS); cam.position.set(g.x + g.dx * d, 98, g.z + g.dz * d); }
     else { const u = (t - CROSS) / CLIMB, k = g.v * CLIMB; cam.position.set(glideTo(g.x, g.dx * k, to.x, 0, u), glideTo(98, 0, to.y, 0, u), glideTo(g.z, g.dz * k, to.z, 0, u)); }
     const e = ease(CROSS * .8, CROSS + CLIMB, t), y = lerp1(cam.position.y, v.y, e); cam.lookAt(lerp1(g.x + g.dx * 4000, v.x, e), Math.min(y, 98), lerp1(g.z + g.dz * 4000, v.z, e)); cam.rotateZ(.24 * Math.sin(Math.PI * ease(CROSS * .8, CROSS + CLIMB, t)));

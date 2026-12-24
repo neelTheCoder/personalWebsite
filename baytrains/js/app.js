@@ -1,17 +1,17 @@
-import * as THREE from '../vendor/three.js?v=40a96d18af';
-import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=40a96d18af';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=40a96d18af';
-import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=40a96d18af';
-import { World, EX, cap } from './world.js?v=40a96d18af';
-import { place, queue } from './rails.js?v=40a96d18af';
-import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=40a96d18af';
-import { KINDS } from './reports.js?v=40a96d18af';
-import { stepFree, outages, liftWords, rules } from './access.js?v=40a96d18af';
-import { nav } from './nav.js?v=40a96d18af';
-import { choose as aim } from './hit.js?v=40a96d18af';
-import { Streets } from './walk.js?v=40a96d18af';
-import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=40a96d18af';
-import { PLACES, CITIES, HOODS } from './places.js?v=40a96d18af';
+import * as THREE from '../vendor/three.js?v=f291df4d5d';
+import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=f291df4d5d';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=f291df4d5d';
+import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=f291df4d5d';
+import { World, EX, cap } from './world.js?v=f291df4d5d';
+import { place, queue } from './rails.js?v=f291df4d5d';
+import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=f291df4d5d';
+import { KINDS } from './reports.js?v=f291df4d5d';
+import { stepFree, outages, liftWords, rules } from './access.js?v=f291df4d5d';
+import { nav } from './nav.js?v=f291df4d5d';
+import { choose as aim } from './hit.js?v=f291df4d5d';
+import { Streets } from './walk.js?v=f291df4d5d';
+import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=f291df4d5d';
+import { PLACES, CITIES, HOODS } from './places.js?v=f291df4d5d';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('baytrains.' + k) ?? localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('baytrains.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -645,7 +645,7 @@ function sharpen() { S.sharp = true; const { x0, z0, nx, nz, cell } = world.G; f
     S.rank = net.stations.map((s, i) => { const R = routesAt(net, i), metro = s.a !== 'Muni' || (s.n.length < 16 && !/&|\//.test(s.n)) || (/Chinatown|Union Sq|Yerba|UCSF/.test(s.n) && R.some(r => r.m === 'tram')), pr = s.a !== 'Muni' ? (s.n in IMP ? 0 : 1) : metro ? 2 : 3; return { ...s, i, pr, lbl: nice(s).replace(' International Airport', ' Airport'), max: [2e5, 60000, 7500, R.every(r => r.m === 'cable' || r.id === 'MF') ? 1800 : 3200][pr], lab: [2e5, 26000, 4600, R.every(r => r.m === 'cable' || r.id === 'MF') ? 1100 : 1900][pr] }; }).sort((a, b) => a.pr - b.pr);
     for (const s of S.rank) s.dup = s.a !== 'BART' && S.rank.some(q => q.a === 'BART' && Math.hypot(q.x - s.x, q.z - s.z) < 260 && q.n.split(' ')[0] === s.n.split(' ')[0]);
     loadDay(); chrome(); marks(); paint(true); if (S.on.bus) needBuses(); if (!asked() && canLocate) navigator.permissions?.query({ name: 'geolocation' }).then(q => q.state === 'granted' && locate(null, true)).catch(() => {});
-    if (location.hash.startsWith('#/')) openLink(location.hash); steps_.start(); resumeGo().catch(() => {}); if (document.activeElement === $('q')) search($('q').value); poll(); await up; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700); world.warm(); world.dive(); setTimeout(() => $('ink').classList.remove('off'), 2900); setTimeout(() => $('cars').classList.remove('in'), 2500); setTimeout(() => world.addRails(net).then(marks), show ? 4200 : 400);   // the opening plays while the city loads, and the heavier track is built after it
+    if (location.hash.startsWith('#/')) openLink(location.hash); steps_.start(); resumeGo().catch(() => {}); if (document.activeElement === $('q')) search($('q').value); poll(); await up; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700); world.warm(); world.dive(); setTimeout(() => $('ink').classList.remove('off'), 1950); setTimeout(() => $('cars').classList.remove('in'), 1900); setTimeout(() => world.addRails(net).then(marks), show ? 2900 : 400);   // the opening plays while the city loads, and the heavier track is built after it
   } catch (e) { console.error(e); $('load').classList.add('bad'); $('loadmsg').textContent = 'The map data did not load. Check your connection and reload.'; }
 })();
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.install = e; });

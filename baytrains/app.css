@@ -136,7 +136,7 @@ button.dep:hover,.row:hover{background:var(--soft)}
 #scrub{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:none}#day:focus-within{outline:3px solid var(--go);outline-offset:6px;border-radius:6px}
 #speed{display:flex;background:var(--soft);border-radius:12px;padding:4px;margin-top:14px}#speed button{flex:1;min-height:40px;text-align:center;border-radius:9px}#speed button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 
-#load{position:fixed;inset:0 0 0 404px;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;pointer-events:none;transition:opacity .55s,transform .9s cubic-bezier(.5,0,.9,.5)}#load.off{opacity:0;transform:scale(1.5)}
+#load{position:fixed;inset:0 0 0 404px;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;pointer-events:none;transition:opacity .4s,transform .6s cubic-bezier(.5,0,.9,.5)}#load.off{opacity:0;transform:scale(1.5)}
 #load strong{font:600 30px/1 Barlow,sans-serif;letter-spacing:-.2px}#load p{max-width:32ch}#load p:empty{display:none}
 #bar{width:132px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden}#bar i{display:block;height:100%;width:44%;border-radius:2px;background:var(--go);animation:pass 1.1s infinite cubic-bezier(.5,.1,.5,.9)}@keyframes pass{from{transform:translateX(-100%)}to{transform:translateX(230%)}}#load.bad #bar{display:none}
 .wait i{display:block;height:20px;margin:17px 0;border-radius:6px;background:var(--soft)}.wait i:nth-child(2){width:86%}.wait i:nth-child(3){width:72%}
