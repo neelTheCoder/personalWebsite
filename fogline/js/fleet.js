@@ -1,6 +1,6 @@
 // Vehicle models, built in code from real dimensions. Each car is a small mesh in a 1 x 1 x 1 box:
 // x across, y up, z along with the front at +z. World sets the size, place and line colour of every car.
-import * as THREE from '../vendor/three.js?v=683150bf60';
+import * as THREE from '../vendor/three.js?v=a15345efa7';
 
 const rgb = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 // What a surface is made of. Windows glow at night, screens (windshields) stay dark.

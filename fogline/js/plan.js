@@ -36,8 +36,8 @@ export function connections(graph, trips, from, to, allow) {
   return C.sort((p, q) => p.d - q.d || p.a - q.a);
 }
 
-/** Earliest arrival everywhere from the access list, starting at t0. */
-export function scan(graph, C, access, t0, goal) {
+/** Earliest arrival everywhere from the access list, starting at t0. `change` is the time to change trains at one station. */
+export function scan(graph, C, access, t0, goal, change = 50) {
   const N = graph.nodes.length, arr = new Float64Array(N).fill(Infinity), via = new Array(N), on = new Map(); let best = Infinity, end = -1;
   const G = goal && new Map(goal);
   const reach = (n, t, v) => { if (t < arr[n]) { arr[n] = t; via[n] = v; if (G && G.has(n) && t + G.get(n) < best) { best = t + G.get(n); end = n; } return true; } return false; };
@@ -48,7 +48,7 @@ export function scan(graph, C, access, t0, goal) {
     let e = on.get(c.t);
     if (!e) {
       const v = via[c.f]; if (!v) continue;
-      const slack = v.ride ? 50 : 0;                     // time to change trains at one station
+      const slack = v.ride ? change : v.from >= 0 ? change - 50 : 0;     // walks between stations already allow a little
       if (arr[c.f] + slack > c.d) continue;
       on.set(c.t, e = { j: c.j, at: c.f });
     }
@@ -101,6 +101,20 @@ export function plan(graph, trips, from, to, t0, { buses = true, arriveBy = fals
   good.sort((a, b) => arriveBy ? b.depart - a.depart || cost(a) - cost(b) : rank(a) - rank(b));
   const d = Math.hypot(from.x - to.x, from.z - to.z);
   return { options: good.slice(0, 6), walk: d < 3200 ? walkTime(d) : 0 };
+}
+
+export const NIGHT = 28 * 3600;             // 4 AM: after the night's last train and before the morning's first
+/** The last trip by train that still gets you there tonight: the latest you can leave, and which trains to take.
+    It allows two minutes for each change, or the usual minimum when that's the only way, and half an hour's walk at each end. */
+export function lastTrip(graph, trips, from, to, now) {
+  const near = p => graph.access(p).filter(([, w]) => w <= 1800), A = near(from), B = near(to); if (!A.length || !B.length) return null;
+  const C = connections(graph, trips, now, NIGHT, t => t.route.m !== 'bus').filter(c => c.a <= NIGHT);
+  for (const change of [120, 50]) {
+    const go = t => { const r = scan(graph, C, A, t, B, change); return r.end < 0 ? null : r; }; let lo = now, r = go(lo), hi = NIGHT; if (!r) continue;
+    while (hi - lo > 20) { const m = (lo + hi) / 2, q = go(m); if (q) { lo = m; r = q; } else hi = m; }
+    const L = unwind(graph, r, B), j = L && finish(L, lo); if (j) return j;
+  }
+  return null;
 }
 
 const cents = n => n;

@@ -1,6 +1,6 @@
 // Reads the map files and builds arrays that are ready to draw. It normally runs in a worker, so the map keeps moving
 // while the city loads, and falls back to the page where workers aren't allowed. tools/pack.py writes these files.
-import earcut from '../vendor/earcut.js?v=683150bf60';
+import earcut from '../vendor/earcut.js?v=a15345efa7';
 
 export const EX = 1.5;                                  // hills are drawn 1.5x taller than life
 

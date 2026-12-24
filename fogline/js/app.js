@@ -1,10 +1,10 @@
-import * as THREE from '../vendor/three.js?v=683150bf60';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=683150bf60';
-import { Graph, plan, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=683150bf60';
-import { World, EX, cap } from './world.js?v=683150bf60';
-import { place, queue } from './rails.js?v=683150bf60';
-import { heading, kindOfAlert, alertText } from './status.js?v=683150bf60';
-import { PLACES, CITIES, HOODS } from './places.js?v=683150bf60';
+import * as THREE from '../vendor/three.js?v=a15345efa7';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=a15345efa7';
+import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=a15345efa7';
+import { World, EX, cap } from './world.js?v=a15345efa7';
+import { place, queue } from './rails.js?v=a15345efa7';
+import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=a15345efa7';
+import { PLACES, CITIES, HOODS } from './places.js?v=a15345efa7';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fogline.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -12,7 +12,7 @@ const phone = () => innerWidth <= 820, calm = matchMedia('(prefers-reduced-motio
 const world = new World($('map'), innerWidth <= 820 || /Mobi/.test(navigator.userAgent)); world.calm = calm;
 const { get, file, work, net: netFile, region } = window.fogline, json = f => get(f).then(r => r.json());        // from start.js, which began the downloads
 const yaw0 = world.view.yaw;
-const S = { live: true, rate: 1, epoch: Date.now(), base: 0, day: [], bday: [], sys: 'BART', all: false, on: { bus: store.get('bus', false) }, only: null, view: { k: 'home' }, hist: [], follow: null, saved: store.get('saved', []), feed: null, trail: null };
+const S = { live: true, rate: 1, epoch: Date.now(), base: 0, day: [], bday: [], sys: 'BART', all: false, on: { bus: store.get('bus', false) }, only: null, view: { k: 'home' }, hist: [], follow: null, saved: store.get('saved', []), home: store.get('home', null), feed: null, trail: null };
 let net, buses, graph, graphB, idx, idxB, corners;
 
 // ---------- time
@@ -73,7 +73,7 @@ function paint(fresh) {
 const ICON = { back: '<path d="m14.5 5-7 7 7 7"/>', star: '<path d="m12 4 2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4l-5 2.7 1.1-5.5L4 9.8l5.6-.7z"/>', swap: '<path d="M8 5v13m-3.5-3.5L8 18l3.5-3.5M16 19V6m-3.5 3.5L16 6l3.5 3.5"/>' }, svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 function head(v) {
   const t = v.k === 'train' && S.byKey.get(v.key), st = v.k === 'station' && v.n.stations[v.i];
-  const title = { pick: () => S.pick === 'from' ? 'Where from?' : S.pick === 'reach' ? 'Starting from?' : 'Where to?', station: () => esc(nice(st)), train: () => t ? bul(t.route) + `<span>${esc(headsign(t))}</span>` : 'Finished', place: () => esc(v.p.n), plan: () => 'Directions', reach: () => 'How far can I get?', alerts: () => 'Service status', about: () => 'About', menu: () => 'Map', time: () => v.trip ? 'When?' : 'Another time' }[v.k]();
+  const title = { pick: () => S.pick === 'from' ? 'Where from?' : S.pick === 'reach' ? 'Starting from?' : S.pick === 'home' ? 'Where’s home?' : 'Where to?', station: () => esc(nice(st)), train: () => t ? bul(t.route) + `<span>${esc(headsign(t))}</span>` : 'Finished', place: () => esc(v.p.n), plan: () => 'Directions', reach: () => 'How far can I get?', night: () => 'Last train home', alerts: () => 'Service status', about: () => 'About', menu: () => 'Map', time: () => v.trip ? 'When?' : 'Another time' }[v.k]();
   return `<div class="hd"><button data-do="back" aria-label="Back">${svg('back')}</button><h1>${title}</h1>${st && v.n === net ? `<button class="star" data-do="save:${v.i}" aria-pressed="${isSaved(st)}" aria-label="${isSaved(st) ? 'Remove from home' : 'Keep on home'}">${svg('star')}</button>` : ''}</div>`;
 }
 function departures(n, i, max = 3) {
@@ -85,10 +85,10 @@ function departures(n, i, max = 3) {
 }
 /** Departures split by direction, the soonest direction first. */
 const ways = (n, i, max) => { const m = new Map(); for (const g of departures(n, i, max).sort((a, b) => a.next[0][0] - b.next[0][0])) { const w = heading(g.next[0][1], g.next[0][2]); (m.get(w) || m.set(w, []).get(w)).push(g); } return [...m].sort((a, b) => a[0] < b[0] ? -1 : 1); };
-const lateTag = (t, j) => !t.dl ? '' : t.dl[j] > 90 ? `<span class="late">${Math.round(t.dl[j] / 60)} min late</span>` : t.live ? 'on time' : '';
+const lateTag = (t, j) => !t.dl ? '' : behind(t, j) > 90 ? `<span class="late">${Math.round(behind(t, j) / 60)} min late</span>` : t.live && t.dl[j] <= 90 ? 'on time' : '';
 const when = d => d - S.t < 45 ? '<b>Now</b>' : d - S.t > 5400 ? `<b>${short(d)}</b>` : `<b>${Math.max(1, mins(d - S.t))}</b> min`;
-const depRow = (g, full) => { const [d, t, j] = g.next[0], late = t.dl && t.dl[j] > 90, sub = full ? [late && lateTag(t, j), d === g.last[0] ? 'last one tonight' : g.last[0] - S.t < 7200 && `last ${hm(g.last[0])}`].filter(Boolean).join(', ') : ''; return `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span>${sub ? `<small>${sub}</small>` : ''}</span><span class="m">${when(d)}${t.route.a === 'Caltrain' ? '' : `<i>${g.next[1] ? mins(g.next[1][0] - S.t) : ''}</i>`}</span></button>`; };
-const calRows = g => g.next.map(([d, t, j]) => `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span><small>Train ${esc(t.no)}${t.dl && t.dl[j] > 90 ? ', ' + lateTag(t, j) : ''}${d === g.last[0] ? ', last one tonight' : ''}</small></span><span class="m">${d - S.t < 3600 ? when(d) : `<b>${short(d)}</b>`}</span></button>`).join('');
+const depRow = (g, full) => { const [d, t, j] = g.next[0], late = behind(t, j) > 90, sub = full ? [late && lateTag(t, j), d === g.last[0] ? 'last one tonight' : g.last[0] - S.t < 7200 && `last ${hm(g.last[0])}`].filter(Boolean).join(', ') : ''; return `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span>${sub ? `<small>${sub}</small>` : ''}</span><span class="m">${when(d)}${t.route.a === 'Caltrain' ? '' : `<i>${g.next[1] ? mins(g.next[1][0] - S.t) : ''}</i>`}</span></button>`; };
+const calRows = g => g.next.map(([d, t, j]) => `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span><small>Train ${esc(t.no)}${behind(t, j) > 90 ? ', ' + lateTag(t, j) : ''}${d === g.last[0] ? ', last one tonight' : ''}</small></span><span class="m">${d - S.t < 3600 ? when(d) : `<b>${short(d)}</b>`}</span></button>`).join('');
 const isLive = a => S.live && S.feed?.feeds?.[a]?.ok, srcLine = A => { const on = A.filter(isLive); return `<p class="src ${on.length ? 'on' : ''}">${on.length === A.length ? 'Live' : on.length ? `Live for ${on.join(' and ')}, timetable for the rest` : S.live ? 'Timetable, not live' : 'Timetable'}</p>`; };
 const here = () => {
   if (S.here) return graph.near(S.here.x, S.here.z, 90000).filter(q => q.n.a === S.sys).filter((q, i, L) => L.findIndex(p => p.n.n === q.n.n) === i).slice(0, 2).map(q => ({ i: q.n.i, d: q.d }));
@@ -101,23 +101,44 @@ function sourceNote() {
   return 'Trains here are placed by timetable, not live positions.' + (old.length ? ` The newest timetables here have expired, so it repeats ${old.join('; ')}.` : '');
 }
 const railId = new Set(), notices = () => { if (!railId.size) for (const r of net.routes) railId.add(r.id); return (S.feed?.alerts || []).filter(a => a.agency === S.sys && (a.agency !== 'Muni' || S.on.bus || !a.r?.length && !/^\W*\d/.test(a.title) || a.r?.some(r => railId.has(r)))).map(a => ({ ...a, k: kindOfAlert(a), w: alertText(a) })).filter(a => a.k !== 'info' && a.w[0]); };
-/** Trains out on the line that are at least 8 minutes behind, worst first. */
-const lateNow = () => [...S.byKey.values()].filter(t => t.dl && t.live && !t.gone && t.route.a === S.sys && (t.route.m !== 'bus' || S.on.bus)).map(t => { const p = t.at(S.t, {}), j = p ? p.next ?? p.stop : 0; return [t, p ? t.dl[j] : 0, j]; }).filter(q => q[1] >= 480 && q[1] < 7200).sort((a, b) => b[1] - a[1]);
+/** BART and Caltrain trains out on the line that are at least 8 minutes behind, worst first. Muni's lines are judged by their gaps. */
+const lateNow = () => S.sys === 'Muni' ? [] : [...S.byKey.values()].filter(t => t.dl && t.live && !t.gone && t.route.a === S.sys).map(t => { const p = t.at(S.t, {}), j = p ? p.next ?? p.stop : 0; return [t, p ? t.dl[j] : 0, j]; }).filter(q => q[1] >= 480 && q[1] < 7200).sort((a, b) => b[1] - a[1]);
+const gapsNow = () => S.sys === 'Muni' ? gaps(S.day, idx, S.t) : [];
 /** One line on the home screen, only when something is stopped or late right now. */
 function banner() {
-  if (!S.live || !S.feed) return ''; const A = notices(), a = A.find(q => q.k === 'stopped') || A.find(q => q.k === 'delay'), n = A.filter(q => q.k === 'stopped' || q.k === 'delay').length, L = a ? [] : lateNow(); if (!a && L.length < 3) return '';
-  return `<button class="note ${a ? a.k : 'delay'} line" data-do="alerts"><b>${a ? esc(a.w[0]) : `${L.length} trains running late`}</b>${n > 1 ? `<i>+${n - 1}</i>` : ''}<span aria-hidden="true">›</span></button>`;
+  if (!S.live || !S.feed) return ''; const A = notices(), a = A.find(q => q.k === 'stopped') || A.find(q => q.k === 'delay'), n = A.filter(q => q.k === 'stopped' || q.k === 'delay').length, L = a ? [] : lateNow(), G = a ? [] : gapsNow().filter(g => g.gap >= 1500); if (!a && L.length < 3 && !G.length) return '';
+  return `<button class="note ${a ? a.k : 'delay'} line" data-do="alerts"><b>${a ? esc(a.w[0]) : G.length ? gapWords(G, code) : `${L.length} trains running late`}</b>${n > 1 ? `<i>+${n - 1}</i>` : ''}<span aria-hidden="true">›</span></button>`;
+}
+// ---------- the last train home
+const homeOf = () => { const h = S.home; if (!h) return null; if (h.st) { const [a, m] = h.st.split('|'), i = net.stations.findIndex(s => s.a === a && s.n === m); if (i >= 0) return { ...nodeOf('r' + i), n: h.n }; } return h; };
+const startOf = () => { if (S.here) return S.here; const q = here()[0]; return q ? nodeOf('r' + q.i) : null; };
+/** Tonight's last trip home by train, worked out again every half minute: null without a home, `near` when you're there,
+    `none` when there's no train tonight or it has gone. */
+function lastHome() {
+  const to = homeOf(), from = to && startOf(); if (!from) return null; const k = [from.x | 0, from.z | 0, to.x | 0, to.z | 0, S.base, S.t / 30 | 0, S.feed?.ts].join(); if (S.lastK === k) return S.last;
+  S.lastK = k; if (Math.hypot(from.x - to.x, from.z - to.z) < 1000) return S.last = { from, to, near: true };
+  const j = lastTrip(graph, S.day, from, to, Math.max(S.t, 18 * 3600)) || (S.t < 18 * 3600 ? lastTrip(graph, S.day, from, to, S.t) : null); return S.last = j ? { from, to, j } : { from, to, none: true };
+}
+/** Muni's Owl buses are the only night buses in the timetables here, so they help only within San Francisco. */
+const inSF = p => p.x > -9000 && p.x < 5700 && p.z > -7800 && p.z < 6900, owls = (L, t, go) => inSF(L.from) && inSF(L.to) ? `<button class="btn ${go} wide" data-do="owl">${t}</button>` : '<p class="mute" style="margin-top:10px">Night buses outside San Francisco aren’t in Fogline. <a href="https://511.org" target="_blank" rel="noopener">Try 511.org</a></p>';
+const boardAt = j => { const l = j.legs.find(q => q.trip); return [l.trip.dep(l.from), nice(l.trip.net.stations[l.trip.station(l.from)]), j.legs[0].trip ? 0 : j.legs[0].walk]; };
+/** The home screen's line for it, from three hours before. Without a home it offers to set one, until that's turned down. */
+function lastLine() {
+  if (S.t < 19 * 3600) return ''; if (!S.home) return S.t > 20 * 3600 && !store.get('nohome', false) ? '<button class="note line" data-do="night"><b>Know when your last train home leaves</b><span aria-hidden="true">›</span></button>' : '';
+  const L = lastHome(); if (!L || L.near) return ''; if (L.none) return S.t > 22 * 3600 ? '<button class="note stopped" data-do="night"><b>No more trains home tonight</b><small>See what else runs ›</small></button>' : '';
+  const left = L.j.depart - S.t, [d, n, w] = boardAt(L.j); if (left > 10800) return '';
+  return `<button class="note ${left < 900 ? 'stopped' : left < 2700 ? 'delay' : 'night'}" data-do="night"><b>Last train home: ${hm(d)}</b><small>${w > 90 ? `${dur(w)} walk to ${esc(n)}. ` : `From ${esc(n)}. `}${left < 90 ? 'Leave now.' : `Leave in ${dur(left - 30)}.`}</small></button>`;
 }
 const VIEWS = {
   home() {
     const L = here(), A = [...new Set(L.map(q => net.stations[q.i].a))];
-    return banner() + L.map(({ i, d }, k) => { const s = net.stations[i], W = ways(net, i, 6), each = k ? 1 : W.length > 1 ? 2 : 4; return `<section class="stop"><button data-do="station:r${i}"><b>${esc(nice(s))}</b>${d != null && d < 6000 ? `<small>${dur(Math.max(60, walkTime(d)))} walk</small>` : ''}</button>${W.length ? W.map(([w, g]) => `<h3>${w}</h3>` + (s.a === 'Caltrain' ? g.flatMap(q => q.next).sort((a, b) => a[0] - b[0]).map(q => [q]) : g.map(q => q.next)).slice(0, each).map(next => depRow({ next })).join('')).join('') : '<p class="mute">No more trains tonight</p>'}</section>`; }).join('') + `<div class="foot">${srcLine(A.length ? A : [S.sys])}${S.live && S.feed ? '<button data-do="alerts">Service status</button>' : ''}</div>`;
+    return banner() + lastLine() + L.map(({ i, d }, k) => { const s = net.stations[i], W = ways(net, i, 6), each = k ? 1 : W.length > 1 ? 2 : 4; return `<section class="stop"><button data-do="station:r${i}"><b>${esc(nice(s))}</b>${d != null && d < 6000 ? `<small>${dur(Math.max(60, walkTime(d)))} walk</small>` : ''}</button>${W.length ? W.map(([w, g]) => `<h3>${w}</h3>` + (s.a === 'Caltrain' ? g.flatMap(q => q.next).sort((a, b) => a[0] - b[0]).map(q => [q]) : g.map(q => q.next)).slice(0, each).map(next => depRow({ next })).join('')).join('') : '<p class="mute">No more trains tonight</p>'}</section>`; }).join('') + `<div class="foot">${srcLine(A.length ? A : [S.sys])}${S.live && S.feed ? '<button data-do="alerts">Service status</button>' : ''}</div>`;
   },
   station({ n, i }) {
     const s = n.stations[i], G = ways(n, i, 3), id = (n === net ? 'r' : 'b') + i, near = (graphB || graph).near(s.x, s.z, 320).filter(q => !(q.n.net === n && q.n.i === i) && (q.n.net === net || S.on.bus)).slice(0, 3);
     return `${G.map(([w, L]) => `<h2>${w}</h2>` + L.map(g => s.a === 'Caltrain' ? calRows(g) : depRow(g, 1)).join('')).join('')}${G.length ? srcLine([s.a]) : '<p class="mute">Nothing more leaves here today.</p>'}
     <button class="btn go wide" data-do="to:${id}">Directions</button>
-    ${near.length ? `<h2>Next door</h2>` + near.map(q => `<button class="dep" data-do="station:${q.n.net === net ? 'r' : 'b'}${q.n.i}"><span class="bs">${routesAt(q.n.net, q.n.i).slice(0, 3).map(r => bul(r, 's')).join('')}</span><span class="n">${esc(nice(q.n))}</span><span class="m sub">${q.n.a}</span></button>`).join('') : ''}`;
+    ${near.length ? `<h2>Other stops nearby</h2>` + near.map(q => `<button class="dep" data-do="station:${q.n.net === net ? 'r' : 'b'}${q.n.i}"><span class="bs">${routesAt(q.n.net, q.n.i).slice(0, 3).map(r => bul(r, 's')).join('')}</span><span class="n">${esc(nice(q.n))}</span><span class="m sub">${q.n.a}</span></button>`).join('') : ''}`;
   },
   train({ key }) {
     const t = S.byKey.get(key); if (!t) return '<p>That train has finished its run.</p>';
@@ -143,15 +164,23 @@ const VIEWS = {
   time(v) { return v.trip ? `<div class="seg"><button data-do="mode:leave" aria-pressed="${!v.trip.by}" style="flex:1">Leave at</button><button data-do="mode:by" aria-pressed="${!!v.trip.by}" style="flex:1">Arrive by</button></div>` : ''; },
   menu() {
     const sw = (k, l) => `<button class="row" data-do="layer:${k}" aria-pressed="${k === 'all' ? S.all : !!S.on.bus}"><span>${l}</span><span class="sw"></span></button>`, row = (d, l, v = '') => `<button class="row" data-do="${d}"><span>${l}</span><span>${v} ›</span></button>`, n = S.live && S.feed;
-    const L = lineList(); return sw('all', 'Show all three systems') + sw('bus', 'Muni buses') + (L.length ? `<h2>Show one ${S.sys} line</h2><div class="pick" data-one="${!!S.only}">${L.map(r => `<button data-do="line:${r.id}" aria-pressed="${S.only === r.id}" aria-label="${esc(r.n)}">${bul(r)}</button>`).join('')}</div>` : '') + `<h2>More</h2>` + row('time', 'Another time', S.live ? '' : hm(S.t)) + row('reachfrom', 'How far can I get?') + (n ? row('alerts', 'Service status') : '') + row('flat', world.goal.pitch > 1.3 ? 'Tilt the map' : 'Flat map') + row('about', 'About');
+    const L = lineList(); return sw('all', 'Show all three systems') + sw('bus', 'Muni buses') + (L.length ? `<h2>Show one ${S.sys} line</h2><div class="pick" data-one="${!!S.only}">${L.map(r => `<button data-do="line:${r.id}" aria-pressed="${S.only === r.id}" aria-label="${esc(r.n)}">${bul(r)}</button>`).join('')}</div>` : '') + `<h2>More</h2>` + row('time', 'Another time', S.live ? '' : hm(S.t)) + row('night', 'Last train home') + row('reachfrom', 'How far can I get?') + (n ? row('alerts', 'Service status') : '') + row('flat', world.goal.pitch > 1.3 ? 'Tilt the map' : 'Flat map') + row('about', 'About');
   },
   alerts() {
-    if (!S.live || !S.feed) return '<p>Service status needs live data, which isn’t available right now.</p>'; const A = notices(), of = k => A.filter(a => a.k === k), now = [...of('stopped'), ...of('delay')], late = lateNow(), gone = (S.feed.cancelled || []).map(k => S.byKey.get(k)).filter(t => t && t.route.a === S.sys && (t.route.m !== 'bus' || S.on.bus) && t.end > S.t && t.start < S.t + 7200).sort((a, b) => a.start - b.start);
+    if (!S.live || !S.feed) return '<p>Service status needs live data, which isn’t available right now.</p>'; const A = notices(), of = k => A.filter(a => a.k === k), now = [...of('stopped'), ...of('delay')], late = lateNow(), G = gapsNow(), gone = (S.feed.cancelled || []).map(k => S.byKey.get(k)).filter(t => t && t.route.a === S.sys && (t.route.m !== 'bus' || S.on.bus) && t.end > S.t && t.start < S.t + 7200).sort((a, b) => a.start - b.start);
     const card = a => `<div class="note ${a.k}"><b>${esc(a.w[0])}</b>${a.w[1] ? `<small>${esc(a.w[1])}</small>` : ''}</div>`, sec = (h, L) => L.length ? `<h2>${h}</h2>${L.join('')}` : '';
-    return `<div class="seg">${['BART', 'Caltrain', 'Muni'].map(q => `<button data-do="status:${q}" aria-pressed="${q === S.sys}">${q}</button>`).join('')}</div>` + (now.length ? sec('Right now', now.map(card)) : `<p class="ok">${S.sys} isn’t reporting any stoppages or delays.</p>`)
-      + sec('Running late', late.slice(0, 6).map(([t, d, j]) => `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span><small>${heading(t, j)}</small></span><span class="m late"><b>${Math.round(d / 60)}</b> min late</span></button>`))
-      + sec('Cancelled', gone.slice(0, 6).map(t => `<div class="dep">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span><small>${heading(t)}</small></span><span class="m"><b>${hm(t.start)}</b></span></div>`))
-      + sec('Planned', of('planned').map(card)) + sec('Elevators', of('lift').map(card)) + sec('Stops moved or closed', of('stop').slice(0, 40).map(card)) + `<p class="mute" style="margin-top:14px">From ${S.sys === 'BART' ? 'BART' : '511.org'}. Late trains are worked out from live predictions.</p>`;
+    return `<div class="seg">${['BART', 'Caltrain', 'Muni'].map(q => `<button data-do="status:${q}" aria-pressed="${q === S.sys}">${q}</button>`).join('')}</div>` + sec('Right now', now.map(card)) + (([a, b]) => a ? `<p class="ok">${a}</p>${b ? `<p class="mute">${b}</p>` : ''}` : '')(summary(S.sys, { late: late.length, gap: G.length ? gapWords(G, code) : '', gone: gone.length, posted: now.length }))
+      + sec('Long gaps', G.slice(0, 8).map(({ t, j, gap }) => `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span><small>${heading(t, j)}, next at ${esc(nice(net.stations[t.station(j)]))}</small></span><span class="m late"><b>${Math.round(gap / 60)}</b> min gap</span></button>`))
+      + sec('Running late', late.slice(0, 12).map(([t, d, j]) => `<button class="dep" data-do="train:${t.key}">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span><small>${heading(t, j)}</small></span><span class="m late"><b>${Math.round(d / 60)}</b> min late</span></button>`))
+      + sec('Cancelled', gone.slice(0, 12).map(t => `<div class="dep">${bul(t.route)}<span><span class="n">${esc(headsign(t))}</span><small>${heading(t)} from ${esc(nice(t.net.stations[t.station(0)]))}</small></span><span class="m"><b>${hm(t.start)}</b></span></div>`))
+      + sec('Planned', of('planned').map(card)) + sec('Elevators', of('lift').map(card)) + sec('Stops moved or closed', of('stop').slice(0, 40).map(card)) + `<p class="mute" style="margin-top:14px">From ${S.sys === 'BART' ? 'BART' : '511.org'}. ${S.sys === 'Muni' ? 'A gap is the time since the last train on that line, worked out from live positions.' : 'Late trains are worked out from live predictions.'}</p>`;
+  },
+  night() {
+    const L = lastHome(), h = S.home, mine = h ? `<h2>Home</h2><div class="mine"><b>${esc(h.n)}</b><button data-do="sethome">Change</button><button data-do="nohome">Remove</button></div><p class="mute">Saved only on this device.</p>` : '';
+    if (!h) return `<p>Set your home, and from three hours before, the home screen will show when the last train that gets you there leaves.</p><button class="btn go wide" data-do="sethome">Set my home</button>${S.t > 20 * 3600 && !store.get('nohome', false) ? '<button class="btn wide" data-do="nohome">Don’t show this at night</button>' : ''}<p class="mute" style="margin-top:12px">Your home is saved only on this device.</p>`;
+    if (!L || L.near) return `<p class="ok">You’re already close to home.</p>` + mine;
+    if (L.none) return `<p class="ok">${S.t > 19 * 3600 ? 'No more trains get you home tonight.' : 'No trains get you there tonight.'}</p><p class="mute">From ${esc(L.from.n)}, with up to a 30-minute walk at each end.</p>${owls(L, 'See night buses', 'go')}` + mine;
+    const { j } = L; return `<p class="ok big">Leave ${esc(L.from.n === 'My location' ? 'here' : L.from.n)} by ${hm(j.depart)}</p><p class="mute">Home at ${hm(j.arrive)}. ${j.slack < 180 ? '<span class="warn">Tight change, so the one before is safer.</span>' : S.live && j.rides.some(l => l.trip.live) ? 'Includes live delays.' : 'By tonight’s timetable.'}</p>${steps(j, L, fare(net, j))}${owls(L, 'If you miss it: night buses', '')}` + mine;
   },
   about() { const f = net.feeds; return `<p><b>Fogline</b> shows every BART, Muni and Caltrain train on the hills they run through. ${sourceNote()}</p>
     <p class="mute" style="margin-top:10px">BART doesn’t publish train positions, so its trains are placed from arrival predictions. Between updates, all trains move by the timetable plus their delay.</p>
@@ -199,11 +228,14 @@ function openTrain(key, ride) { const t = S.byKey.get(key); if (!t) return; setS
 function rideCam(t) { const p = t.at(S.t, {}); if (!p) return; const o = place(t.pat.shape, p.d, {}); Object.assign(world.goal, { dist: t.route.a === 'Muni' ? 80 : 150, pitch: .5, yaw: Math.atan2(o.dx, o.dz) + .62 }); S.head = Math.atan2(o.dx, o.dz); }
 const nodeOf = id => { const n = id[0] === 'r' ? net : buses, i = +id.slice(1), s = n.stations[i], g = n === net ? graph : graphB; return { node: g.base.get(n) + i, x: s.x, z: s.z, n: nice(s) }; };
 function setEnd(k, p) { let v = S.view; if (v.k !== 'plan') { go({ k: 'plan', from: null, to: null, bus: true }); v = S.view; if (k === 'to' && S.here) v.from = S.here; } v[k] = p; v.res = null; S.pick = null; hide(); paint(true); solve(); }
+function setHome(p, st) { S.home = p && { n: p.n === 'My location' ? 'Home' : p.n, x: p.x, z: p.z, ...(st ? { st } : {}) }; store.set('home', S.home); S.lastK = null; S.pick = null; hide(); paint(true); }
 function ask(k) { S.pick = k; $('q').value = ''; paint(true); $('q').focus({ preventScroll: true }); search(''); }
 
 // ---------- actions
 const ACT = {
-  back, home, about: () => go({ k: 'about' }), alerts: () => go({ k: 'alerts' }), status: a => { setSys(a); paint(true); },
+  back, home, night: () => go({ k: 'night' }), sethome: () => ask('home'), nohome: () => { if (S.home) setHome(null); else { store.set('nohome', true); home(); } },
+  owl: async () => { const L = lastHome(); if (!L) return; const at = L.j ? L.j.depart + 60 : S.t; go({ k: 'plan', from: L.from, to: L.to, at, bus: true, res: null }); await solve(); },
+  about: () => go({ k: 'about' }), alerts: () => go({ k: 'alerts' }), status: a => { setSys(a); paint(true); },
   station: id => openStation(id), train: k => openTrain(k), menu: () => S.view.k === 'menu' ? home() : go({ k: 'menu' }), time: () => go({ k: 'time' }), when: () => { if (S.view.k === 'plan') go({ k: 'time', trip: S.view }); }, flat: () => { world.goal.pitch = world.goal.pitch > 1.3 ? .8 : 1.55; paint(); },
   layer: async k => { if (k === 'all') S.all = !S.all; else { S.on.bus = !S.on.bus; store.set('bus', S.on.bus); if (S.on.bus) await needBuses(); } marks(); paint(); },
   sys: a => { setSys(a, true); if (S.all) S.all = false; paint(true); },
@@ -241,9 +273,9 @@ function show(none) {
 }
 function hide() { if ($('hits').hidden) return; $('hits').hidden = $('qx').hidden = true; $('find').setAttribute('aria-expanded', 'false'); $('q').value = ''; $('q').blur(); paint(true); }
 function choose(h) {
-  if (!h) return; const k = S.pick; if (h.me) { hide(); return locate(p => k === 'reach' ? (go(reach(p)), fitReach()) : setEnd(k, p)); }
+  if (!h) return; const k = S.pick; if (h.me) { hide(); return locate(p => k === 'home' ? setHome(p) : k === 'reach' ? (go(reach(p)), fitReach()) : setEnd(k, p)); }
   const p = h.p || (h.st && nodeOf(h.st)); if (p) store.set('recent', [h.st ? { st: h.st, n: h.n, a: h.sub } : { n: p.n, area: p.area, x: p.x, z: p.z }, ...store.get('recent', []).filter(q => q.n !== p.n)].slice(0, 5));
-  if (k && p) { if (k === 'reach') { hide(); go(reach(p)); fitReach(); } else setEnd(k, p); return; } hide();
+  if (k && p) { if (k === 'home') { const s = h.st && net.stations[+h.st.slice(1)]; setHome(p, s && s.a + '|' + s.n); } else if (k === 'reach') { hide(); go(reach(p)); fitReach(); } else setEnd(k, p); return; } hide();
   if (h.line) return ACT.line(h.line.id); if (h.tr) return openTrain(h.tr.key); if (h.st) return openStation(h.st); go({ k: 'place', p: h.p }); fly(h.p, 1700);
 }
 $('qx').onclick = () => { const k = S.pick; hide(); if (k) back(); };
@@ -305,7 +337,7 @@ function frame(now) {
   const run = L => { for (const t of L) { if (t.start > S.t + 45) { if (t.t0 > S.t + 1800) break; continue; } if (S.trip ? !S.trip.has(t.key) : !visible(t.route)) continue; const p = t.at(S.t, o); if (!p) continue; if (t.off) { t.off *= Math.exp(-dt * 1.2); if (Math.abs(t.off) < 1) t.off = 0; } (t.route.m === 'bus' ? road : rail).push({ t, r: t.route, s: t.pat.shape, d: p.d + t.off, l: laneOf(t) }); } }, road = [], rail = [];
   if (net) { if (S.on.bus || S.trip) run(S.bday); run(S.day); } if (net && S.live && S.feed?.loose) for (const f of S.feed.loose) if (visible(f.r)) (f.r.m === 'bus' ? road : rail).push(Object.assign(f, { l: 0, d: f.d0 ??= f.d }));
   queue(rail, S.rate > 1 ? 1 : dt); for (const L of [road, rail]) for (const q of L) { const p = world.train(q.s, q.d, q.l, q.r, colOf(q.r), S.follow && S.follow === q.t); if (q.t) S.cars.push({ t: q.t, x: p.px, y: p.py, z: p.pz }); }
-  world.end(); world.render(); if (net) { overlay(); tick(); } $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - restYaw), Math.cos(world.goal.yaw - restYaw))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; if (net && ['home', 'station', 'train', 'alerts'].includes(S.view.k) && $('hits').hidden) paint(); world.stream(tile); if (!S.sharp && (world.settled || world.view.dist > 12000)) sharpen(); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
+  world.end(); world.render(); if (net) { overlay(); tick(); } $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - restYaw), Math.cos(world.goal.yaw - restYaw))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; if (net && ['home', 'station', 'train', 'alerts', 'night'].includes(S.view.k) && $('hits').hidden) paint(); world.stream(tile); if (!S.sharp && (world.settled || world.view.dist > 12000)) sharpen(); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
   requestAnimationFrame(frame);
 }
 function size() { const w = innerWidth, h = innerHeight; world.r.setPixelRatio(Math.min(devicePixelRatio, world.maxPR)); world.size(w, h); S.pr = Math.min(2, devicePixelRatio); ink.width = w * S.pr; ink.height = h * S.pr; } addEventListener('resize', () => { resize = true; if (!phone()) document.body.style.removeProperty('--sheet'); else if ($('hits').hidden) rest(); });
@@ -328,7 +360,7 @@ function hover(e) { const h = nearest(e.clientX, e.clientY); el.style.cursor = h
 function tap(x, y) { if (!net) return;
   const h = nearest(x, y); if (h?.t && !S.pick) return openTrain(h.t.key); let p = h?.i != null ? nodeOf('r' + h.i) : null; if (p && !S.pick) return openStation('r' + h.i); const g = p || world.pick(x, y); if (!g) return;
   const make = async () => { if (p) return p; let n = 'Dropped pin', d = 220; corners ||= json('data/corners.json').then(c => (c.k = c.names.map(norm), c)).catch(() => null); const c = await corners; if (c) for (let i = 0; i < c.x.length; i += 4) { const q = Math.hypot(c.x[i + 2] - g.x, c.x[i + 3] - g.z); if (q < d) { d = q; n = `Near ${c.names[c.x[i]]} & ${c.names[c.x[i + 1]]}`; } } const near = graph.near(g.x, g.z, 6000)[0]; return { n, area: near ? `${Math.max(1, Math.round(walkTime(near.d) / 60))} min walk to ${nice(near.n)}` : 'Bay Area', x: g.x, z: g.z }; };
-  if (S.pick) { const k = S.pick; make().then(q => { if (k === 'reach') { hide(); go(reach(q)); fitReach(); } else setEnd(k, q); }); } else if (S.view.k !== 'home') home(); else if (world.view.dist < 2600) make().then(q => go({ k: 'place', p: q }));
+  if (S.pick) { const k = S.pick; make().then(q => { if (k === 'home') setHome(q); else if (k === 'reach') { hide(); go(reach(q)); fitReach(); } else setEnd(k, q); }); } else if (S.view.k !== 'home') home(); else if (world.view.dist < 2600) make().then(q => go({ k: 'place', p: q }));
 }
 const down = new Set(); addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === '/') { e.preventDefault(); $('q').focus(); } else if (k === 'escape') S.view.k === 'home' ? (S.only = null, marks()) : back(); else if (k === 'n') toNow(); else if (k === 'f' && S.view.k === 'train') ACT.follow(); else if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); S.rate = S.rate ? 0 : 1; if (!S.rate) S.live = false; chrome(); } else down.add(k); }); addEventListener('keyup', e => down.delete(e.key.toLowerCase())); addEventListener('blur', () => down.clear());
 function keys(dt) { if (!down.size) return; const k = dt * 620, h = (a, b) => down.has(a) || down.has(b); if (h('arrowleft', 'a')) pan(k, 0); if (h('arrowright', 'd')) pan(-k, 0); if (h('arrowup', 'w')) pan(0, k); if (h('arrowdown', 's')) pan(0, -k); if (down.has('q')) turn(-dt * 1.3, 0); if (down.has('e')) turn(dt * 1.3, 0); if (h('+', '=')) zoom(Math.exp(-dt * 1.6)); if (h('-', '_')) zoom(Math.exp(dt * 1.6)); }
