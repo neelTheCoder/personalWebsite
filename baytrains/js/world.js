@@ -1,8 +1,8 @@
 // The 3D scene: terrain, buildings, tracks and trains.
-import * as THREE from '../vendor/three.js?v=2b02870cfc';
-import { Fleet, stock } from './fleet.js?v=2b02870cfc';
-import { Rails, place, half } from './rails.js?v=2b02870cfc';
-import { EX, lerp } from './tiles.js?v=2b02870cfc';
+import * as THREE from '../vendor/three.js?v=1b3d02f559';
+import { Fleet, stock } from './fleet.js?v=1b3d02f559';
+import { Rails, place, half } from './rails.js?v=1b3d02f559';
+import { EX, lerp } from './tiles.js?v=1b3d02f559';
 export { EX };
 
 const V3 = THREE.Vector3, C = h => new THREE.Color(h);
@@ -72,6 +72,7 @@ function drop() { this.array = null; }                 // the graphics card has 
 export const cap = r => r.a === 'Muni' ? 55 : 260;
 
 export class World {
+  bn = 0; body = new Float32Array(3000);
   constructor(canvas, small) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.maxPR = small ? 1.6 : 2; this.small = small; this.r.setPixelRatio(Math.min(devicePixelRatio, this.maxPR)); this.r.setClearColor(0);
@@ -200,7 +201,7 @@ export class World {
   }
   /** Vehicle scale: true size close up. Further out, trains keep a readable width on screen. */
   get grow() { const v = this.view, px = this.w < 700 ? 12.5 : 13, m = v.dist * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.h; return Math.max(1, m * px * (v.dist > 9000 ? Math.max(this.bold ? .85 : this.slim ? .34 : .5, 1 - (v.dist - 9000) / 26000) : 1) / 3.2); }
-  begin() { this.far = this.gw > 2.4; this.near.begin(); this.over.begin(); this.near.night = this.over.night = U.uNight.value > .05; const s = U.uSun.value; this.over.shade.material.uniforms.uSoft.value = Math.min(1, Math.max(.25, 14000 / this.view.dist)); this.cast = [-s.x / Math.max(.5, s.y), -s.z / Math.max(.5, s.y)]; }
+  begin() { this.bn = 0; this.far = this.gw > 2.4; this.near.begin(); this.over.begin(); this.near.night = this.over.night = U.uNight.value > .05; const s = U.uSun.value; this.over.shade.material.uniforms.uSoft.value = Math.min(1, Math.max(.25, 14000 / this.view.dist)); this.cast = [-s.x / Math.max(.5, s.y), -s.z / Math.max(.5, s.y)]; }
   /** The moment someone picks a train: rings spread from it, its line lights up outward over `len` metres, and the camera glides in. */
   cheer(x, z, col, len) {
     this.sweep = { t: 0, len }; this.run.value = 0; this.glide = 1.7; if (!this.wave) { const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, uC: { value: C(0) }, uT: { value: 0 }, uAtP: { value: new V3() }, uR: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false,
@@ -219,10 +220,12 @@ export class World {
       const jump = hop >= 0 ? bounce(hop - k * .06) : 0, x = o.x - o.dz * off, z = o.z + o.dx * off, y = o.h * EX + 2.2 + jump * Math.max(h * 1.5, 13), dy = o.dh * EX, q = 1 / Math.hypot(1, dy), last = k === cars - 1 && cars > 1, f = last ? -1 : 1, ln = len * .985 * f;
       E[0] = o.dz * w * f; E[1] = 0; E[2] = -o.dx * w * f; E[4] = -o.dx * dy * q * h; E[5] = q * h; E[6] = -o.dz * dy * q * h; E[8] = o.dx * q * ln; E[9] = dy * q * ln; E[10] = o.dz * q * ln; E[12] = x; E[13] = y; E[14] = z; E[3] = E[7] = E[11] = 0; E[15] = 1; if (jump) for (let q = 0; q < 3; q++) { E[q] *= 1 + jump * .16; E[4 + q] *= 1 + jump * .16; }
       const top = this.far || o.tunnel || front; (top ? this.over : this.near).add(!k || last ? end : middle, E, col, o.tunnel ? null : this.cast, !k ? 1 : last ? -1 : 0);
-      if (!k) { o.px = x; o.pz = z; o.py = y + h; o.sx = o.dx; o.sz = o.dz; }
+      if (!k) { o.px = x; o.pz = z; o.py = y + h; o.sx = o.dx; o.sz = o.dz; o.b = this.bn; o.r = w / 2; this.spot(x + o.dx * len / 2, y + (h + dy * len) / 2, z + o.dz * len / 2); } this.spot(x - o.dx * len / 2, y + (h - dy * len) / 2, z - o.dz * len / 2);
     }
-    return o;
+    o.n = this.bn - o.b; return o;
   }
+  /** Remember where the ends of each car were drawn, so a click anywhere on a train finds it. */
+  spot(x, y, z) { if (this.bn * 3 + 3 > this.body.length) { const b = new Float32Array(this.body.length * 2); b.set(this.body); this.body = b; } this.body.set([x, y, z], this.bn++ * 3); }
   end() { this.near.end(); this.over.end(); }
 
   /** Discs that show how far you can walk from each stop you can reach. */

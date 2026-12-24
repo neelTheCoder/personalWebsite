@@ -1,15 +1,16 @@
-import * as THREE from '../vendor/three.js?v=2b02870cfc';
-import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=2b02870cfc';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=2b02870cfc';
-import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=2b02870cfc';
-import { World, EX, cap } from './world.js?v=2b02870cfc';
-import { place, queue } from './rails.js?v=2b02870cfc';
-import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=2b02870cfc';
-import { KINDS } from './reports.js?v=2b02870cfc';
-import { stepFree, outages, liftWords, rules } from './access.js?v=2b02870cfc';
-import { nav } from './nav.js?v=2b02870cfc';
-import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=2b02870cfc';
-import { PLACES, CITIES, HOODS } from './places.js?v=2b02870cfc';
+import * as THREE from '../vendor/three.js?v=1b3d02f559';
+import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=1b3d02f559';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=1b3d02f559';
+import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=1b3d02f559';
+import { World, EX, cap } from './world.js?v=1b3d02f559';
+import { place, queue } from './rails.js?v=1b3d02f559';
+import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=1b3d02f559';
+import { KINDS } from './reports.js?v=1b3d02f559';
+import { stepFree, outages, liftWords, rules } from './access.js?v=1b3d02f559';
+import { nav } from './nav.js?v=1b3d02f559';
+import { choose as aim } from './hit.js?v=1b3d02f559';
+import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=1b3d02f559';
+import { PLACES, CITIES, HOODS } from './places.js?v=1b3d02f559';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('baytrains.' + k) ?? localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('baytrains.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -112,7 +113,7 @@ function favs() {
 }
 const chips = () => favs().map((f, i) => `<button data-do="fav:${i}">${f.mark || svg('star')}<span>${esc(f.n)}</span></button>`).join('');
 // ---------- how full a Muni train or bus is, how long a BART train is, and which elevators are out
-const CROWD = ['', 'Plenty of seats', 'Some seats left', 'Standing room only', 'Very full'], crowd = t => t.full == null || !t.live || !S.live ? 0 : [1, 1, 2, 3, 4, 4][t.full] || 0;
+const CROWD = ['', 'Plenty of seats', 'Some seats left', 'Standing room only', 'Very full'], crowd = t => t.full == null || !t.live || !S.live || t.route.m === 'cable' || t.route.id === 'MF' ? 0 : [1, 1, 2, 3, 4, 4][t.full] || 0;
 const PEOPLE = [2, 11, 20].map(x => `<path d="M${x + 3} 1.2a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2zM${x - .6} 13V9.8a3.6 3.6 0 0 1 7.2 0V13z"/>`);
 const seats = (t, k = crowd(t)) => k ? `<svg class="occ o${k}" viewBox="0 0 28 14" role="img" aria-label="${CROWD[k]}"><title>${CROWD[k]}</title>${PEOPLE.join('')}</svg>` : '', carsOf = t => S.live && t.live && t.cars ? `${t.cars} cars` : '';
 const out = () => S.live && S.feed ? (S.outs?.ts === S.feed.ts ? S.outs : S.outs = Object.assign(outages(S.feed), { ts: S.feed.ts })) : [];
@@ -245,7 +246,7 @@ const VIEWS = {
   },
   report({ on }) {
     const q = about(on); if (!q) return '<p>That train has finished its run.</p>'; const L = Object.entries(KINDS).filter(([k, d]) => d[on[0]] && (k !== 'bikes' || q.a === 'Caltrain'));
-    return `<p class="what">${q.mark}<span>${esc(q.n)}</span></p>${[['', L.filter(e => !e[1].safe)], ['Safety', L.filter(e => e[1].safe)]].map(([h, l]) => (h ? `<h2>${h}</h2><p class="mute" style="margin-bottom:10px">Say what’s happening, not who. Reports never name or describe anyone.</p>` : '') + `<div class="kinds">${l.map(([k, d]) => `<button data-do="vote:${k}|${on}">${svg(k)}<span>${d[on[0]]}</span></button>`).join('')}</div>`).join('')}<p class="mute">Other riders see it right away, and it clears on its own. It never says who sent it.</p><p class="mute" style="margin-top:8px">In danger? <a href="tel:911">Call 911</a>.${q.a === 'BART' ? ' BART Police: <a href="tel:+15104647000">510-464-7000</a>, or text <a href="sms:+15102000992">510-200-0992</a> if it’s not urgent.' : ''}</p>`;
+    return `<p class="what">${q.mark}<span>${esc(q.n)}</span></p>${[['', L.filter(e => !e[1].safe)], ['Safety', L.filter(e => e[1].safe)]].map(([h, l]) => (h ? `<h2>${h}</h2>` : '') + `<div class="kinds">${l.map(([k, d]) => `<button data-do="vote:${k}|${on}">${svg(k)}<span>${d[on[0]]}</span></button>`).join('')}</div>`).join('')}<p class="mute">In danger? <a href="tel:911">Call 911</a>.${q.a === 'BART' ? ' BART Police: <a href="tel:+15104647000">510-464-7000</a>, or text <a href="sms:+15102000992">510-200-0992</a> if it’s not urgent.' : ''}</p>`;
   },
   reports() {
     const L = reportsNow(); return `<p class="mute">From riders on trains and at stations. Not checked by anyone.</p>${L.length ? L.slice(0, 40).map(({ r, q }) => `<button class="dep" data-do="${q.go}"><span class="ic">${svg(r.kind)}</span><span><span class="n">${KINDS[r.kind][r.on[0]]}</span><small>${q.mark}${esc(q.n)}</small></span><span class="m"><small>${riders(r.n)}<br>${ago(r.last)}</small></span></button>`).join('') : '<p class="ok">Nothing reported right now.</p>'}<p class="mute" style="margin-top:14px">To report something, tap your train or station, then Report.</p>`;
@@ -420,9 +421,9 @@ async function search(q) { if (!net) return;
 }
 function show(none) {
   sel = 0; $('hits').innerHTML = none ? '<li class="no">No match. Try a cross street, like 16th & Valencia.</li>' : hits.map((h, i) => `<li role="option" data-i="${i}" aria-selected="false">${h.me ? '<b>My location</b>' : h.line ? bul(h.line) + esc(h.line.n) + '<small>Line</small>' : h.tr ? bul(h.tr.route) + `Train ${esc(h.tr.no)} to ${esc(headsign(h.tr))}<small>${hm(h.tr.start)}</small>` : h.p ? esc(h.p.n) + `<small>${esc(h.p.area)}</small>` : `<span class="bs">${h.r.slice(0, 3).map(r => bul(r, 's')).join('')}</span>${esc(h.n)}<small>${h.sub}</small>`}</li>`).join('') + (S.pick && !$('q').value ? '<li class="no">Or tap a spot on the map</li>' : '');
-  if ($('hits').hidden) { steps_.over(); $('hits').hidden = false; $('qx').hidden = false; $('dir').hidden = $('favs').hidden = true; lastC = ''; $('body').hidden = $('time').hidden = $('cars').hidden = true; $('find').setAttribute('aria-expanded', 'true'); if (phone()) sheet(S.pick ? innerHeight * .55 : innerHeight); }
+  if ($('hits').hidden) { steps_.over(); $('hits').hidden = false; $('qx').hidden = false; $('dir').hidden = $('favs').hidden = true; lastC = ''; $('body').hidden = $('time').hidden = $('cars').hidden = true; $('find').setAttribute('aria-expanded', 'true'); if (phone()) type(true); }
 }
-function hide() { if ($('hits').hidden) return; steps_.done(); $('hits').hidden = $('qx').hidden = true; $('find').setAttribute('aria-expanded', 'false'); $('q').value = ''; $('q').blur(); paint(true); }
+function hide() { if ($('hits').hidden) return; steps_.done(); $('hits').hidden = $('qx').hidden = true; $('find').setAttribute('aria-expanded', 'false'); $('q').value = ''; $('q').blur(); type(false); scrollTo(0, 0); paint(true); }
 function choose(h) {
   if (!h) return; const k = S.pick; if (h.me) { hide(); return locate(p => k === 'home' ? setHome(p) : k === 'leave' ? setLeave(null) : k === 'reach' ? (go(reach(p)), fitReach()) : setEnd(k, p)); }
   const p = h.p || (h.st && nodeOf(h.st)); if (p) store.set('recent', [h.st ? { st: h.st, n: h.n, a: h.sub } : { n: p.n, area: p.area, x: p.x, z: p.z }, ...store.get('recent', []).filter(q => q.n !== p.n)].slice(0, 5));
@@ -467,17 +468,17 @@ function histogram() {      // how many trains run through the day
 let lastTick = ''; function tick() { const s = hm(S.t); if (s + S.base === lastTick) return; lastTick = s + S.base; $('hm').textContent = s; $('dt').textContent = dayName(S.ymd); $('when').firstElementChild.textContent = `${s}${S.ymd === pacific(Date.now()).ymd ? '' : ', ' + dayName(S.ymd)}`; const u = (S.t - 10800) / 86400 * 100; $('knob').style.left = u + '%'; $('scrub').value = Math.round((S.t - 10800) / 60); $('scrub').setAttribute('aria-valuetext', s); const p = pacific(Date.now() - 108e5); $('nowmark').hidden = p.ymd !== S.base; $('nowmark').style.left = p.sec / 864 + '%'; }
 
 // ---------- overlay: labels, stations, train badges
-const ink = $('ink'), cx = ink.getContext('2d'), P = {}; let shownT = [], shownS = [];
+const ink = $('ink'), cx = ink.getContext('2d'), P = {}; let shownS = [];
 const COL = new Map(), colOf = r => { let c = COL.get(r.id); if (!c) COL.set(r.id, c = new THREE.Color(r.c)); return c; };
 const visible = r => (r.m === 'bus' ? S.on.bus : shows(r.a) || S.follow?.route === r) && (!S.only || lineId(r) === S.only);
 function overlay() {
   const v = world.view, w = world.w, h = world.h, dark = S.night > .45, D = v.dist, box = ctl ? [ctl] : []; cx.setTransform(S.pr, 0, 0, S.pr, 0, 0); cx.clearRect(0, 0, w, h); cx.textBaseline = 'middle'; cx.lineJoin = 'round';
   const fg = dark ? '#f2f7f6' : '#13242c', halo = dark ? 'rgba(12,22,30,.85)' : 'rgba(255,255,255,.9)', hit = (a, b, c, d) => box.some(q => a < q[2] && c > q[0] && b < q[3] && d > q[1]), text = (s, x, y, f, al = 1, fill = fg) => { cx.font = f; cx.globalAlpha = al; cx.lineWidth = 3.5; cx.strokeStyle = halo; cx.strokeText(s, x, y); cx.fillStyle = fill; cx.fillText(s, x, y); cx.globalAlpha = 1; };
-  shownT = []; shownS = []; const view = S.view, focus = S.only || (view.k === 'train' && S.byKey.get(view.key)?.route.id && lineId(S.byKey.get(view.key).route)), quiet = view.k === 'plan' && view.res?.options.length || view.k === 'reach';
+  shownS = []; const view = S.view, focus = S.only || (view.k === 'train' && S.byKey.get(view.key)?.route.id && lineId(S.byKey.get(view.key).route)), quiet = view.k === 'plan' && view.res?.options.length || view.k === 'reach';
   // trains are models in the scene; this adds a letter for Muni lines and a ring for the one you picked
   const small = D > 9500;
-  for (const q of S.cars) { if (!world.project(q.x, q.y, q.z, P) || P.x < -20 || P.y < -20 || P.x > w + 20 || P.y > h + 20) continue; const r = q.t.route, bus = r.m === 'bus'; if (bus && D > 5200) { cx.fillStyle = r.c; cx.globalAlpha = .8; cx.fillRect(P.x - 1.5, P.y - 1.5, 3, 3); cx.globalAlpha = 1; shownT.push([P.x, P.y, q.t, 6]); continue; }
-    const mine = S.follow === q.t || (view.k === 'train' && view.key === q.t.key); shownT.push([P.x, P.y, q.t, phone() ? 17 : 12]); box.push([P.x - 9, P.y - 9, P.x + 9, P.y + 9]); if (focus && lineId(r) !== focus && !mine || quiet && !mine && !S.trip?.has(q.t.key)) continue;
+  for (const q of S.cars) { if (!world.project(q.x, q.y, q.z, P) || P.x < -20 || P.y < -20 || P.x > w + 20 || P.y > h + 20) continue; const r = q.t.route, bus = r.m === 'bus'; if (bus && D > 5200) { cx.fillStyle = r.c; cx.globalAlpha = .8; cx.fillRect(P.x - 1.5, P.y - 1.5, 3, 3); cx.globalAlpha = 1; continue; }
+    const mine = S.follow === q.t || (view.k === 'train' && view.key === q.t.key); box.push([P.x - 9, P.y - 9, P.x + 9, P.y + 9]); if (focus && lineId(r) !== focus && !mine || quiet && !mine && !S.trip?.has(q.t.key)) continue;
     if (mine && D > 700) { const c = code(r), wd = Math.max(13, c.length * 4.6 + 6), y = P.y - 26; cx.beginPath(); cx.roundRect(P.x - wd, y - 13, wd * 2, 26, r.a === 'Muni' ? 13 : 6); cx.moveTo(P.x - 5, y + 13); cx.lineTo(P.x, y + 19); cx.lineTo(P.x + 5, y + 13); cx.lineWidth = 2.5; cx.strokeStyle = fg; cx.stroke(); cx.fillStyle = r.c; cx.fill(); cx.fillStyle = r.t; cx.font = '700 16px "Barlow Condensed",Barlow,sans-serif'; cx.textAlign = 'center'; cx.fillText(c, P.x, y + .5); box.push([P.x - wd, y - 13, P.x + wd, y + 19]); }
     else if (!small && D > 700 && r.a === 'Muni' && r.m === 'tram' || bus && D < 2600) { cx.font = `700 ${bus ? 11 : 13}px "Barlow Condensed",Barlow,sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = r.c; cx.strokeText(code(r), P.x, P.y + .5); cx.fillStyle = r.t; cx.fillText(code(r), P.x, P.y + .5); } }
   cx.textAlign = 'left';
@@ -502,29 +503,29 @@ function frame(now) {
   const ox = phone() ? 0 : -190, oy = phone() ? Math.min(sh, innerHeight * .6) / 2 : 0, kk = 1 - Math.exp(-dt * 6); world.cut = !!S.follow; world.bold = S.sys === 'Caltrain' && !wide(); world.slim = S.view.k === 'line' || world.view.dist > 42000; world.ox = (world.ox ?? ox) + (ox - (world.ox ?? ox)) * kk; world.oy = (world.oy ?? oy) + (oy - (world.oy ?? oy)) * kk; world.frame(dt, now / 1000); world.begin(); const o = {}; if (net) S.cars = [];
   const run = L => { for (const t of L) { if (t.start > S.t + 45) { if (t.t0 > S.t + 1800) break; continue; } if (S.trip ? !S.trip.has(t.key) : !visible(t.route)) continue; const p = t.at(S.t, o); if (!p) continue; if (t.off) { t.off *= Math.exp(-dt * 1.2); if (Math.abs(t.off) < 1) t.off = 0; } (t.route.m === 'bus' ? road : rail).push({ t, r: t.route, s: t.pat.shape, d: p.d + t.off, l: laneOf(t) }); } }, road = [], rail = [];
   if (net) { if (S.on.bus || S.trip) run(S.bday); run(S.day); } if (net && S.live && S.feed?.loose) for (const f of S.feed.loose) if (visible(f.r)) (f.r.m === 'bus' ? road : rail).push(Object.assign(f, { l: 0, d: f.d0 ??= f.d }));
-  queue(rail, S.rate > 1 ? 1 : dt); for (const L of [road, rail]) for (const q of L) { const p = world.train(q.s, q.d, q.l, q.r, colOf(q.r), S.follow && S.follow === q.t, hopOf(q)); if (q.t) S.cars.push({ t: q.t, x: p.px, y: p.py, z: p.pz }); }
+  queue(rail, S.rate > 1 ? 1 : dt); for (const L of [road, rail]) for (const q of L) { const p = world.train(q.s, q.d, q.l, q.r, colOf(q.r), S.follow && S.follow === q.t, hopOf(q)); if (q.t) S.cars.push({ t: q.t, x: p.px, y: p.py, z: p.pz, b: p.b, n: p.n, r: p.r }); }
   world.end(); world.render(); const G = world.goal; if (Math.abs(G.x - seen.x) + Math.abs(G.z - seen.z) > G.dist * .06 || Math.abs(G.dist / seen.dist - 1) > .1 || Math.abs(G.yaw - seen.yaw) > .15) { seen = { ...G }; world.stream(tile, ahead); } if (net) { overlay(); tick(); } $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - restYaw), Math.cos(world.goal.yaw - restYaw))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; const c = $('ctl').getBoundingClientRect(); ctl = [c.left - 4, c.top - 4, c.right + 4, c.bottom + 4]; if (net && ['home', 'line', 'station', 'train', 'alerts', 'night', 'plan'].includes(S.view.k) && $('hits').hidden) { const v = S.view; if (v.k === 'plan' && S.live && v.at == null && !v.by && !v.mine && !v.sel && v.res?.options[0] && S.t > v.solved + 5 && !mine(v.res.options[0]) && (S.t > Math.max(v.res.options[0].depart + 30, v.solved + 20) || v.res.options.some(j => changesOf(j).some(c => c.k === 'miss')))) { v.solved = S.t; solve(true); } else paint(); } world.stream(tile, ahead); if (!S.sharp && (world.settled || world.view.dist > 12000)) sharpen(); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
   requestAnimationFrame(frame);
 }
 function size() { const w = innerWidth, h = innerHeight; world.r.setPixelRatio(Math.min(devicePixelRatio, world.maxPR)); world.size(w, h); S.pr = Math.min(2, devicePixelRatio); ink.width = w * S.pr; ink.height = h * S.pr; } addEventListener('resize', () => { resize = true; if (!phone()) document.body.style.removeProperty('--sheet'); else if ($('hits').hidden) rest(); });
 
 // ---------- pointer, touch and keys
-const pts = new Map(); let moved = 0, pinch = null; const el = $('map');
+const pts = new Map(); let moved = 0, from0 = [0, 0], pinch = null; const el = $('map');
 const pan = (dx, dy) => { const g = world.goal, k = g.dist * 2 * Math.tan(world.cam.fov * Math.PI / 360) / world.h, c = Math.cos(g.yaw), s = Math.sin(g.yaw), y = dy / Math.max(.45, Math.sin(g.pitch)); g.x -= (dx * c + y * s) * k; g.z -= (-dx * s + y * c) * k; g.x = Math.max(-26000, Math.min(77000, g.x)); g.z = Math.max(-33000, Math.min(87000, g.z)); S.track = null; world.glide = 0; if (S.follow) { S.follow = null; paint(); } };
 const zoom = (f, x, y) => { const g = world.goal, d = Math.max(160, Math.min(110000, g.dist * f)), r = d / g.dist; if (!S.follow && x != null) { const p = world.pick(x, y); if (p) { g.x = p.x + (g.x - p.x) * r; g.z = p.z + (g.z - p.z) * r; } } g.dist = d; };
 const turn = (a, b) => { const g = world.goal; g.yaw += a; g.pitch = Math.max(.16, Math.min(1.55, g.pitch + b)); };
-el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; pinch = null; if (!S.pick) hide(); else $('q').blur(); });
+el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) { moved = 0; from0 = [e.clientX, e.clientY]; } else moved = 99; pinch = null; if (!S.pick) hide(); else $('q').blur(); });
 el.addEventListener('pointermove', e => {
-  const p = pts.get(e.pointerId); if (!p) { hover(e); return; } const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); p[0] = e.clientX; p[1] = e.clientY;
-  if (pts.size === 1) { if (e.buttons & 2 || e.ctrlKey || e.shiftKey) turn(-dx * .006, dy * .005); else if (moved > 4) pan(dx, dy); }
+  const p = pts.get(e.pointerId); if (!p) { hover(e); return; } const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved = Math.max(moved, Math.hypot(e.clientX - from0[0], e.clientY - from0[1])); p[0] = e.clientX; p[1] = e.clientY;
+  if (pts.size === 1) { if (e.buttons & 2 || e.ctrlKey || e.shiftKey) turn(-dx * .006, dy * .005); else if (moved > (e.pointerType === 'touch' ? 9 : 4)) pan(dx, dy); }
   else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (pinch) { zoom(pinch.d / d, mx, my); let t = an - pinch.an; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; const flat = Math.abs(d - pinch.d) < 2.5 && Math.abs(t) < .02; turn(t, flat ? (my - pinch.my) * .006 : 0); if (!flat) pan(mx - pinch.mx, my - pinch.my); } pinch = { d, an, mx, my }; }
 });
-const up = e => { const had = pts.delete(e.pointerId); pinch = null; if (had && !pts.size && moved < 7 && e.type === 'pointerup' && e.button === 0) tap(e.clientX, e.clientY); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
+const up = e => { const had = pts.delete(e.pointerId); pinch = null; if (had && !pts.size && moved < (e.pointerType === 'touch' ? 14 : 7) && e.type === 'pointerup' && e.button === 0) tap(e.clientX, e.clientY, e.pointerType !== 'mouse'); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
 el.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || !e.shiftKey) zoom(Math.exp(Math.max(-90, Math.min(90, e.deltaY)) * (e.ctrlKey ? .012 : .0022)), e.clientX, e.clientY); else turn(e.deltaY * .003, 0); }, { passive: false });
-const nearest = (x, y) => { let b = null, d = 1e9; for (const [a, c, t, r] of shownT) { const q = Math.hypot(a - x, c - y); if (q < r + 7 && q < d) { d = q; b = { t }; } } if (b) return b; for (const [a, c, i] of shownS) { const q = Math.hypot(a - x, c - y); if (q < 17 && q < d) { d = q; b = { i }; } } return b; };
-function hover(e) { const h = nearest(e.clientX, e.clientY); el.style.cursor = h ? 'pointer' : 'grab'; el.title = h?.t ? `${h.t.route.n}, ${heading(h.t, h.t.at(S.t, {})?.stop || 0).toLowerCase()} to ${headsign(h.t)}` : ''; }
-function tap(x, y) { if (!net) return;
-  const h = nearest(x, y); if (h?.t && !S.pick) return openTrain(h.t.key); let p = h?.i != null ? nodeOf('r' + h.i) : null; if (p && !S.pick) return openStation('r' + h.i); const g = p || world.pick(x, y); if (!g) return;
+const nearest = (x, y, touch) => aim(x, y, { cars: S.cars || [], body: world.body, project: (a, b, c, o) => world.project(a, b, c, o), focal: world.h / 2 / Math.tan(world.cam.fov * Math.PI / 360), stations: shownS, touch, far: world.view.dist > 5200 });
+function hover(e) { const h = nearest(e.clientX, e.clientY, e.pointerType === 'touch'); el.style.cursor = h ? 'pointer' : 'grab'; el.title = h?.t ? `${h.t.route.n}, ${heading(h.t, h.t.at(S.t, {})?.stop || 0).toLowerCase()} to ${headsign(h.t)}` : ''; }
+function tap(x, y, touch) { if (!net) return;
+  const h = nearest(x, y, touch); if (h?.t && !S.pick) return openTrain(h.t.key); let p = h?.i != null ? nodeOf('r' + h.i) : null; if (p && !S.pick) return openStation('r' + h.i); const g = p || world.pick(x, y); if (!g) return;
   const make = async () => { if (p) return p; let n = 'Dropped pin', d = 220; corners ||= json('data/corners.json').then(c => (c.k = c.names.map(norm), c)).catch(() => null); const c = await corners; if (c) for (let i = 0; i < c.x.length; i += 4) { const q = Math.hypot(c.x[i + 2] - g.x, c.x[i + 3] - g.z); if (q < d) { d = q; n = `Near ${c.names[c.x[i]]} & ${c.names[c.x[i + 1]]}`; } } const near = graph.near(g.x, g.z, 6000)[0]; return { n, area: near ? `${Math.max(1, Math.round(walkTime(near.d) / 60))} min walk to ${nice(near.n)}` : 'Bay Area', x: g.x, z: g.z }; };
   if (S.pick) { const k = S.pick; make().then(q => { if (k === 'home') setHome(q); else if (k === 'leave') setLeave(q); else if (k === 'reach') { hide(); go(reach(q)); fitReach(); } else setEnd(k, q); }); } else if (S.view.k !== 'home') home(); else if (world.view.dist < 2600) make().then(q => go({ k: 'place', p: q }));
 }
@@ -539,6 +540,15 @@ $('near').onclick = () => { if (!net) return; if (!$('hits').hidden) hide(); loc
 
 // ---------- phone sheet: opens on just the trains and the search box, rises for departures, and rests at a height that suits every other view
 let sh = 170, lowH = 170, restH = 318, fullH = 600; const panel = $('panel');
+// While you type, the sheet sits on top of the keyboard with the search box and the first results showing. A phone's keyboard covers the page instead of shrinking it,
+// and slides the page up if the box would be hidden, so the box goes high enough at once and then follows the part of the page you can still see.
+function type(start) {
+  if (!phone() || $('hits').hidden) { document.body.style.removeProperty('--keys'); return; }
+  const v = window.visualViewport, H = document.documentElement.clientHeight, seen = v ? v.height * v.scale : H, open = seen < H - 120;
+  if (start === true) { panel.classList.add('snap'); requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.remove('snap'))); }
+  document.body.style.setProperty('--keys', (open ? Math.max(0, Math.round(H - v.offsetTop - v.height)) : 0) + 'px'); sheet(open ? Math.min(seen - 24, Math.max(236, seen * .6) + (S.pick ? 56 : 0)) : H * (S.pick ? .8 : .7));
+}
+if (window.visualViewport) for (const k of ['resize', 'scroll']) visualViewport.addEventListener(k, type);
 function sheet(h) { sh = Math.round(Math.max(84, Math.min(innerHeight - 56, h))); document.body.style.setProperty('--sheet', sh + 'px'); }
 function rest() {
   if (!phone() || !$('hits').hidden) return; const k = S.view.k, sc = $('scroll'), chrome0 = 14 + $('head1').offsetHeight + ($('find').hidden ? 0 : $('find').offsetHeight + 10) + ($('favs').hidden ? 0 : $('favs').offsetHeight) + ($('cars').hidden ? 0 : $('cars').offsetHeight); let inner = 18; for (const c of sc.children) if (!c.hidden) inner += c.offsetHeight + 8;
