@@ -1,17 +1,17 @@
-import * as THREE from '../vendor/three.js?v=4edd6573bc';
-import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=4edd6573bc';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=4edd6573bc';
-import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=4edd6573bc';
-import { World, EX, cap } from './world.js?v=4edd6573bc';
-import { place, queue } from './rails.js?v=4edd6573bc';
-import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=4edd6573bc';
-import { KINDS } from './reports.js?v=4edd6573bc';
-import { stepFree, outages, liftWords, rules } from './access.js?v=4edd6573bc';
-import { nav } from './nav.js?v=4edd6573bc';
-import { choose as aim } from './hit.js?v=4edd6573bc';
-import { Streets } from './walk.js?v=4edd6573bc';
-import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=4edd6573bc';
-import { PLACES, CITIES, HOODS } from './places.js?v=4edd6573bc';
+import * as THREE from '../vendor/three.js?v=c7db304871';
+import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=c7db304871';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=c7db304871';
+import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=c7db304871';
+import { World, EX, cap } from './world.js?v=c7db304871';
+import { place, queue } from './rails.js?v=c7db304871';
+import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=c7db304871';
+import { KINDS } from './reports.js?v=c7db304871';
+import { stepFree, outages, liftWords, rules } from './access.js?v=c7db304871';
+import { nav } from './nav.js?v=c7db304871';
+import { choose as aim } from './hit.js?v=c7db304871';
+import { Streets } from './walk.js?v=c7db304871';
+import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=c7db304871';
+import { PLACES, CITIES, HOODS } from './places.js?v=c7db304871';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('baytrains.' + k) ?? localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('baytrains.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -79,7 +79,7 @@ function paint(fresh) {
   if (h !== last || fresh) { const p = $('body'), sc = $('scroll'), y = sc.scrollTop, f = document.activeElement?.closest?.('#body') && document.activeElement.dataset.do; const row = p.querySelector('.slide')?.scrollLeft || 0; last = p.innerHTML = h; sc.scrollTop = fresh ? 0 : y; if (row && v.k === 'plan') p.querySelector('.slide')?.scrollTo(row, 0); if (f) p.querySelector(`[data-do="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); if (!fresh && v.k === 'home' && !S.open && !panel.classList.contains('drag')) rest(); }
   { const c = v.k === 'home' && !S.pick && $('hits').hidden ? chips() : ''; if (c !== lastC) { $('favs').innerHTML = lastC = c; $('favs').hidden = !c; if (!fresh) rest(); } }
   if (!fresh) return; const searching = !$('hits').hidden;
-  $('cars').hidden = searching || v.k !== 'home' || !!S.pick; $('find').hidden = !(v.k === 'home' || S.pick); $('body').hidden = searching; $('dir').hidden = searching || !!S.pick; $('time').hidden = searching || !(v.k === 'time' || v.k === 'reach'); $('speed').hidden = v.k !== 'time' || !!v.trip; $('dates').hidden = v.k !== 'time'; marks(); rest();
+  $('cars').hidden = v.k !== 'home' || !!S.pick; $('find').hidden = !(v.k === 'home' || S.pick); $('body').hidden = searching; $('dir').hidden = searching || !!S.pick; $('time').hidden = searching || !(v.k === 'time' || v.k === 'reach'); $('speed').hidden = v.k !== 'time' || !!v.trip; $('dates').hidden = v.k !== 'time'; marks(); rest();
 }
 const ICON = { share: '<path d="M12 15V4m-4 3.5L12 4l4 3.5M7 11H5.5v9h13v-9H17"/>', bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0"/>', cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3v4m7-4v4"/>', harass: '<path d="M4 5h16v11H11l-4.5 4v-4H4z"/><path d="M12 8v4m0 2v.1"/>', fight: '<path d="M12 3.5 22 20H2z"/><path d="M12 10v4.5m0 2.4v.1"/>', smoke: '<path d="M3 15h13v4H3zm16 0v4m2.5-4v4M19 12c0-2.5-3-2-3-4.5C16 5.800 17.500 5.500 17.500 4m4 8c0-3-2-3-2-5"/>', back: '<path d="m14.5 5-7 7 7 7"/>', star: '<path d="m12 4 2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4l-5 2.7 1.1-5.5L4 9.8l5.6-.7z"/>', swap: '<path d="M8 5v13m-3.5-3.5L8 18l3.5-3.5M16 19V6m-3.5 3.5L16 6l3.5 3.5"/>', flag: '<path d="M6 21V4m0 1h11l-2.5 4 2.5 4H6"/>',
   packed: '<circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="7" r="2.5"/><path d="M3.5 19v-3a4.5 4.5 0 0 1 9 0v3m-1-6.5a4.5 4.5 0 0 1 9 3.5v3"/>', stuck: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6m4-6v6"/>', hot: '<path d="M10 14V5.5a2 2 0 0 1 4 0V14a4 4 0 1 1-4 0zM12 9v8"/>', cold: '<path d="M12 3v18M4.2 7.5l15.6 9m0-9-15.6 9M9.5 4.5 12 7l2.5-2.5m-5 15L12 17l2.5 2.5"/>', dirty: '<path d="M14 3 9 12m-3 0h9l1 8H5z"/><path d="M9 16v4m3.5-4v4"/>', bikes: '<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="m6 16 3.5-7H15l3 7M9.5 9l3.5 7H6m6-7V6h3"/>', lift: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="m9 10 3-3 3 3m-6 4 3 3 3-3"/>', escalator: '<path d="M3 19h5L17 7h4M8 15l7-9"/>', gates: '<path d="M5 21V5h5v16M14 21V5h5v16M10 11h4"/>', closed: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>', help: '<path d="M12 3 5 6v5.5c0 4.5 3 7.5 7 9.5 4-2 7-5 7-9.5V6zM12 8v7m-3.5-3.5h7"/>' }, svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
@@ -396,7 +396,7 @@ const ACT = {
   about: () => go({ k: 'about' }), alerts: () => go({ k: 'alerts' }), status: a => { setSys(a); paint(true); },
   station: id => openStation(id), train: k => openTrain(k), menu: () => S.view.k === 'menu' ? home() : go({ k: 'menu' }), time: () => go({ k: 'time' }), when: () => { if (S.view.k === 'plan') go({ k: 'time', trip: S.view }); }, flat: () => { world.goal.pitch = world.goal.pitch > 1.3 ? .8 : 1.55; paint(); },
   layer: async k => { if (k === 'all') S.all = !S.all; else { S.on.bus = !S.on.bus; store.set('bus', S.on.bus); if (S.on.bus) await needBuses(); } marks(); paint(); },
-  sys: a => { setSys(a, true); if (!calm) S.hop = { sys: a, at: performance.now() + 350 }; if (S.all) S.all = false; paint(true); },
+  sys: a => { setSys(a, true); if (!calm) S.hop = { sys: a, at: performance.now() + 350 }; if (S.all) S.all = false; paint(true); if (!$('hits').hidden) search($('q').value); },
   save: () => { const k = favKey(S.view); if (!k) return; const on = S.saved.includes(k); S.saved = on ? S.saved.filter(q => q !== k) : [...S.saved, k].slice(-8); store.set('saved', S.saved); if (!on) toast('Added to your home screen'); paint(); },
   follow: () => { const t = S.byKey.get(S.view.key); S.follow = S.follow === t ? null : t; if (S.follow) { if (!t.at(S.t)) { S.live = false; S.rate = 1; setClock(epochOf(S.base, t.start)); chrome(); } rideCam(t); } else { S.track = t; fly(world.goal, 1500, { pitch: .8 }); } paint(true); },
   line: (id, link) => { id = lineId(net.routes.find(q => q.id === id)); const r = net.routes.find(q => q.id === id); setSys(r.a); S.follow = null; S.only = onlyOf(id); const cam = S.view.k === 'home' ? { ...world.goal } : null; land({ k: 'line', id, d: 0, cam }, link); const P = []; for (const p of net.patterns) if (lineId(p.route) === id) for (let i = 0; i < p.shape.n; i += 12) P.push({ x: p.shape.X[i], z: p.shape.Z[i] }); fit(P); },
@@ -431,7 +431,7 @@ let hits = [], sel = 0; const norm = s => s.toLowerCase().normalize('NFD').repla
 async function search(q) { if (!net) return;
   const n = norm(q), out = []; if (!n) { hits = [...(S.pick && (S.here || canLocate) ? [{ me: 1 }] : []), ...store.get('recent', []).map(p => p.st ? { s: 1, st: p.st, n: p.n, sub: p.a, r: routesAt(net, +p.st.slice(1)) } : { s: 1, p }), ...(store.get('recent', []).length ? [] : PLACES.filter(p => /Ferry B|SFO|Chase|Dolores/.test(p.n)).map(p => ({ s: 1, p })))].slice(0, 6); return show(); }
   const score = t => { const m = norm(t); return m === n ? 100 : m.startsWith(n) ? 80 - m.length / 9 : m.split(' ').some(w => w.startsWith(n)) ? 60 - m.length / 9 : m.includes(n) ? 40 - m.length / 9 : n.split(' ').every(w => m.includes(w)) ? 34 - m.length / 9 : 0; };
-  net.stations.forEach((s, i) => { const v = score(nice(s)); if (v) out.push({ s: v + (s.a === 'BART' ? 9 : s.a === 'Caltrain' ? 8 : routesAt(net, i).some(r => r.m === 'tram' && r.id !== 'MF') ? 3 : -4), st: 'r' + i, n: nice(s), sub: s.a, r: routesAt(net, i) }); });
+  net.stations.forEach((s, i) => { const v = score(nice(s)); if (v) out.push({ s: v + (s.a === S.sys ? 7 : 0) + (s.a === 'BART' ? 9 : s.a === 'Caltrain' ? 8 : routesAt(net, i).some(r => r.m === 'tram' && r.id !== 'MF') ? 3 : -4), st: 'r' + i, n: nice(s), sub: s.a, r: routesAt(net, i) }); });
   for (const p of PLACES) { const v = score(p.n); if (v) out.push({ s: v + 6, p }); }
   for (const r of net.routes) { const v = Math.max(score(r.n), norm(code(r)) === n ? 95 : 0); if (v) out.push({ s: v, line: r }); }
   if (/^\d{3}$/.test(n)) for (const t of S.day) if (t.no === n && !t.day) out.push({ s: 99, tr: t });
@@ -443,7 +443,7 @@ async function search(q) { if (!net) return;
 }
 function show(none) {
   sel = 0; $('hits').innerHTML = none ? '<li class="no">No match. Try a cross street, like 16th & Valencia.</li>' : hits.map((h, i) => `<li role="option" data-i="${i}" aria-selected="false">${h.me ? '<b>My location</b>' : h.line ? bul(h.line) + esc(h.line.n) + '<small>Line</small>' : h.tr ? bul(h.tr.route) + `Train ${esc(h.tr.no)} to ${esc(headsign(h.tr))}<small>${hm(h.tr.start)}</small>` : h.p ? esc(h.p.n) + `<small>${esc(h.p.area)}</small>` : `<span class="bs">${h.r.slice(0, 3).map(r => bul(r, 's')).join('')}</span>${esc(h.n)}<small>${h.sub}</small>`}</li>`).join('') + (S.pick && !$('q').value ? '<li class="no">Or tap a spot on the map</li>' : '');
-  if ($('hits').hidden) { steps_.over(); $('hits').hidden = false; $('qx').hidden = false; $('dir').hidden = $('favs').hidden = true; lastC = ''; $('body').hidden = $('time').hidden = $('cars').hidden = true; $('find').setAttribute('aria-expanded', 'true'); if (phone()) type(true); }
+  if ($('hits').hidden) { steps_.over(); $('hits').hidden = false; $('qx').hidden = false; $('dir').hidden = $('favs').hidden = true; lastC = ''; $('body').hidden = $('time').hidden = true; $('find').setAttribute('aria-expanded', 'true'); if (phone()) type(true); }
 }
 function hide() { if ($('hits').hidden) return; steps_.done(); $('hits').hidden = $('qx').hidden = true; $('find').setAttribute('aria-expanded', 'false'); $('q').value = ''; $('q').blur(); type(false); scrollTo(0, 0); paint(true); }
 function choose(h) {
@@ -454,6 +454,7 @@ function choose(h) {
 }
 $('qx').onclick = cancel;
 $('q').addEventListener('input', e => search(e.target.value)); $('q').addEventListener('focus', e => search(e.target.value)); 
+$('cars').addEventListener('mousedown', e => { if (!$('hits').hidden) e.preventDefault(); });      // picking a system while you search keeps the keyboard up
 $('hits').addEventListener('click', e => { const l = e.target.closest('[data-i]'); if (l) choose(hits[+l.dataset.i]); });
 $('q').addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % (hits.length || 1);[...$('hits').children].forEach((l, i) => l.setAttribute('aria-selected', i === sel)); $('hits').children[sel]?.scrollIntoView({ block: 'nearest' }); } else if (e.key === 'Enter') choose(hits[sel]); else if (e.key === 'Escape') $('qx').click(); });
 
@@ -585,10 +586,10 @@ let sh = 170, lowH = 170, restH = 318, fullH = 600, shut = false; const panel = 
 // While you type, the sheet sits on top of the keyboard with the search box and the first results showing. A phone's keyboard covers the page instead of shrinking it,
 // and slides the page up if the box would be hidden, so the box goes high enough at once and then follows the part of the page you can still see.
 function type(start) {
-  if ($('hits').hidden) { document.body.style.removeProperty('--keys'); return; }
-  if (!phone()) return; shut = false; const v = window.visualViewport, H = document.documentElement.clientHeight, seen = v ? v.height * v.scale : H, open = seen < H - 120;
+  document.body.classList.toggle('typing', phone() && !$('hits').hidden); if ($('hits').hidden) { document.body.style.removeProperty('--keys'); return; }
+  if (!phone()) return; shut = false; const more = S.pick ? 56 : $('cars').offsetHeight; const v = window.visualViewport, H = document.documentElement.clientHeight, seen = v ? v.height * v.scale : H, open = seen < H - 120;
   if (start === true) { panel.classList.add('snap'); requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.remove('snap'))); }
-  document.body.style.setProperty('--keys', (open ? Math.max(0, Math.round(H - v.offsetTop - v.height)) : 0) + 'px'); sheet(open ? Math.min(seen - 24, Math.max(236, seen * .6) + (S.pick ? 56 : 0)) : H * (S.pick ? .8 : .7));
+  document.body.style.setProperty('--keys', (open ? Math.max(0, Math.round(H - v.offsetTop - v.height)) : 0) + 'px'); sheet(open ? Math.min(seen - 24, Math.max(236, seen * .6) + more) : H * .85);
 }
 if (window.visualViewport) for (const k of ['resize', 'scroll']) visualViewport.addEventListener(k, type);
 function sheet(h) { sh = Math.round(Math.max(Math.min(84, lowH), Math.min(innerHeight - 56, h))); panel.classList.toggle('low', shut && sh <= lowH + 6); document.body.style.setProperty('--sheet', sh + 'px'); }

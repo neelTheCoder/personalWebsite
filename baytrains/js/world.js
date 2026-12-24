@@ -1,8 +1,8 @@
 // The 3D scene: terrain, buildings, tracks and trains.
-import * as THREE from '../vendor/three.js?v=4edd6573bc';
-import { Fleet, stock } from './fleet.js?v=4edd6573bc';
-import { Rails, place, half } from './rails.js?v=4edd6573bc';
-import { EX, lerp } from './tiles.js?v=4edd6573bc';
+import * as THREE from '../vendor/three.js?v=c7db304871';
+import { Fleet, stock } from './fleet.js?v=c7db304871';
+import { Rails, place, half } from './rails.js?v=c7db304871';
+import { EX, lerp } from './tiles.js?v=c7db304871';
 export { EX };
 
 const V3 = THREE.Vector3, C = h => new THREE.Color(h);

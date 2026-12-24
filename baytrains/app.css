@@ -53,7 +53,7 @@ svg{display:block}
 #favs{display:flex;gap:8px;padding:6px 12px 4px;overflow-x:auto;scrollbar-width:none;flex:none}#favs::-webkit-scrollbar{display:none}
 #favs button{display:flex;align-items:center;gap:7px;min-height:40px;max-width:230px;padding:0 14px 0 11px;border-radius:20px;border:1px solid var(--line);white-space:nowrap;flex:none}#favs button:hover{background:var(--soft)}#favs span:last-child{overflow:hidden;text-overflow:ellipsis}#favs svg{width:17px;height:17px;fill:var(--go);stroke:none;flex:none}
 #hits{padding-top:4px}
-#hits b{font-weight:500}#hits li{display:flex;gap:10px;align-items:center;min-height:48px;padding:4px 8px;margin:0 -8px;border-radius:10px;cursor:pointer}
+#hits b{font-weight:500}#hits .bs{flex:none}#hits li{display:flex;gap:10px;align-items:center;min-height:48px;padding:4px 8px;margin:0 -8px;border-radius:10px;cursor:pointer}
 #hits li[aria-selected=true],#hits li:hover{background:var(--soft)}#hits small{color:var(--mute);margin-inline-start:auto;white-space:nowrap;font-size:14px}
 #hits li.no{color:var(--mute);cursor:default;background:none}
 
@@ -143,10 +143,10 @@ button.dep:hover,.row:hover{background:var(--soft)}
 @media(max-width:820px){
   #ctl{top:calc(12px + env(safe-area-inset-top,0px));right:12px}
   #when{top:calc(12px + env(safe-area-inset-top,0px));left:12px;transform:none;max-width:calc(100vw - 84px)}
-  #panel{top:auto;left:0;right:0;bottom:var(--keys,0px);width:auto;max-height:none;height:var(--sheet,170px);border-radius:20px 20px 0 0;transition:height .26s cubic-bezier(.2,.8,.3,1),bottom .26s cubic-bezier(.2,.8,.3,1)}
+  #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:none;height:calc(var(--sheet,170px) + var(--keys,0px));border-radius:20px 20px 0 0;transition:height .26s cubic-bezier(.2,.8,.3,1)}body.typing{background:var(--bg)}      /* behind the keyboard, and past the page's end when a phone slides it up, there's only more of the sheet */
   #panel.drag,#panel.snap{transition:none}#scroll{transition:opacity .16s}#panel.low #scroll{opacity:0;pointer-events:none}
   #grab{display:block;width:100%;height:20px;flex:none;position:relative;touch-action:none;margin-bottom:-6px}#grab::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--mute);opacity:.45}
-  #scroll{flex:1;padding-bottom:calc(18px + var(--safe));scrollbar-width:none}
+  #scroll{flex:1;padding-bottom:calc(18px + var(--safe) + var(--keys,0px));scrollbar-width:none}
   #cars{padding-top:6px}#find{margin:8px 12px 2px}.hd{padding-top:6px}
   #toast{bottom:calc(16px + var(--sheet,170px) + var(--keys,0px))}
   #load{inset:0 0 var(--sheet,170px)}

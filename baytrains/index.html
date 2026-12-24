@@ -7,33 +7,45 @@
 <meta name="claude:search" content="A 3D map of BART, Muni and Caltrain in the San Francisco Bay Area with every train moving on its line. Opens on the next trains at your stations. Search a station, corner or landmark, get directions with fares, ride along with a train, see how far you can get in a set time, and look at any other time of day. Works on a phone. Also called a live transit map, train tracker or trip planner.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12212a">
-<link rel="icon" href="icon-32.png?v=4edd6573bc" type="image/png" sizes="32x32">
-<link rel="icon" href="icon.svg?v=4edd6573bc" type="image/svg+xml" sizes="any">
-<link rel="apple-touch-icon" href="icon-180.png?v=4edd6573bc">
-<link rel="manifest" href="app.webmanifest?v=4edd6573bc">
+<meta name="description" content="Watch every line move on a live 3D map of the Bay Area. See what’s late, plan a trip, and catch the last train home.">
+<link rel="canonical" href="https://baytrains.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BayTrains">
+<meta property="og:url" content="https://baytrains.com/">
+<meta property="og:title" content="BayTrains: BART, Caltrain and Muni, live in 3D">
+<meta property="og:description" content="Watch every line move on a live 3D map of the Bay Area. See what’s late, plan a trip, and catch the last train home.">
+<meta property="og:image" content="https://baytrains.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BART trains, Muni streetcars and cable cars crossing a 3D map of downtown San Francisco">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-32.png?v=c7db304871" type="image/png" sizes="32x32">
+<link rel="icon" href="icon.svg?v=c7db304871" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="icon-180.png?v=c7db304871">
+<link rel="manifest" href="app.webmanifest?v=c7db304871">
 <meta name="apple-mobile-web-app-title" content="BayTrains">
-<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="data/region0.json?v=4edd6573bc">
-<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="data/network.json?v=4edd6573bc">
-<script src="js/start.js?v=4edd6573bc"></script>
-<link rel="stylesheet" href="app.css?v=4edd6573bc">
-<link rel="modulepreload" href="js/app.js?v=4edd6573bc">
-<link rel="modulepreload" href="vendor/three.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/world.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/fleet.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/rails.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/status.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/lines.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/reports.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/hit.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/walk.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/access.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/nav.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/trip.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/sim.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/plan.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/places.js?v=4edd6573bc">
-<link rel="modulepreload" href="js/tiles.js?v=4edd6573bc">
-<link rel="modulepreload" href="vendor/earcut.js?v=4edd6573bc">
+<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="data/region0.json?v=c7db304871">
+<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="data/network.json?v=c7db304871">
+<script src="js/start.js?v=c7db304871"></script>
+<link rel="stylesheet" href="app.css?v=c7db304871">
+<link rel="modulepreload" href="js/app.js?v=c7db304871">
+<link rel="modulepreload" href="vendor/three.js?v=c7db304871">
+<link rel="modulepreload" href="js/world.js?v=c7db304871">
+<link rel="modulepreload" href="js/fleet.js?v=c7db304871">
+<link rel="modulepreload" href="js/rails.js?v=c7db304871">
+<link rel="modulepreload" href="js/status.js?v=c7db304871">
+<link rel="modulepreload" href="js/lines.js?v=c7db304871">
+<link rel="modulepreload" href="js/reports.js?v=c7db304871">
+<link rel="modulepreload" href="js/hit.js?v=c7db304871">
+<link rel="modulepreload" href="js/walk.js?v=c7db304871">
+<link rel="modulepreload" href="js/access.js?v=c7db304871">
+<link rel="modulepreload" href="js/nav.js?v=c7db304871">
+<link rel="modulepreload" href="js/trip.js?v=c7db304871">
+<link rel="modulepreload" href="js/sim.js?v=c7db304871">
+<link rel="modulepreload" href="js/plan.js?v=c7db304871">
+<link rel="modulepreload" href="js/places.js?v=c7db304871">
+<link rel="modulepreload" href="js/tiles.js?v=c7db304871">
+<link rel="modulepreload" href="vendor/earcut.js?v=c7db304871">
 </head>
 <body>
 <canvas id="map" aria-label="3D map of Bay Area trains" tabindex="0"></canvas>
@@ -75,6 +87,6 @@
 </section>
 <div id="load"><strong>BayTrains</strong><div id="bar"><i></i></div><p id="loadmsg" role="status"></p></div>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="js/app.js?v=4edd6573bc"></script>
+<script type="module" src="js/app.js?v=c7db304871"></script>
 </body>
 </html>
