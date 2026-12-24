@@ -1,15 +1,15 @@
-import * as THREE from '../vendor/three.js?v=22118fc412';
-import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=22118fc412';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=22118fc412';
-import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=22118fc412';
-import { World, EX, cap } from './world.js?v=22118fc412';
-import { place, queue } from './rails.js?v=22118fc412';
-import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=22118fc412';
-import { KINDS } from './reports.js?v=22118fc412';
-import { stepFree, outages, liftWords, rules } from './access.js?v=22118fc412';
-import { nav } from './nav.js?v=22118fc412';
-import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=22118fc412';
-import { PLACES, CITIES, HOODS } from './places.js?v=22118fc412';
+import * as THREE from '../vendor/three.js?v=2b02870cfc';
+import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=2b02870cfc';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=2b02870cfc';
+import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=2b02870cfc';
+import { World, EX, cap } from './world.js?v=2b02870cfc';
+import { place, queue } from './rails.js?v=2b02870cfc';
+import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=2b02870cfc';
+import { KINDS } from './reports.js?v=2b02870cfc';
+import { stepFree, outages, liftWords, rules } from './access.js?v=2b02870cfc';
+import { nav } from './nav.js?v=2b02870cfc';
+import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=2b02870cfc';
+import { PLACES, CITIES, HOODS } from './places.js?v=2b02870cfc';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('baytrains.' + k) ?? localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('baytrains.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -18,8 +18,8 @@ const world = new World($('map'), innerWidth <= 820 || /Mobi/.test(navigator.use
 const { get, file, work, net: netFile, region } = window.baytrains, json = f => get(f).then(r => r.json());        // from start.js, which began the downloads
 const yaw0 = world.view.yaw;
 const S = { live: true, rate: 1, epoch: Date.now(), base: 0, day: [], bday: [], sys: 'BART', all: false, on: { bus: store.get('bus', false) }, only: null, view: { k: 'home' }, hist: [], follow: null, saved: store.get('saved', []), home: store.get('home', null), feed: null, leave: null, voted: {}, sent: null, step: store.get('step', false), go: null };
-let net, buses, ferry, graph, graphB, idx, idxB, idxF, corners;
-const kindOf = n => n === net ? 'r' : n === buses ? 'b' : 'f', idxOf = n => n === net ? idx : n === buses ? idxB : idxF;      // the first letter of every trip and stop id says which timetable it's in
+let net, buses, ferry, ac, graph, graphB, graphA, idx, idxB, idxF, idxA, corners;
+const kindOf = n => n === net ? 'r' : n === buses ? 'b' : n === ferry ? 'f' : 'a', idxOf = n => n === net ? idx : n === buses ? idxB : n === ferry ? idxF : idxA;      // the first letter of every trip and stop id says which timetable it's in
 
 // ---------- time
 const hm = s => { s = Math.floor(((s % 86400) + 86400) % 86400 / 60); const h = Math.floor(s / 60); return `${h % 12 || 12}:${String(s % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -34,8 +34,8 @@ function setClock(e) {
 }
 function loadDay() {
   if (!net) return; const old = new Map(S.day.map(t => [t.key, t]));
-  S.day = buildDay(net, S.base); S.bday = buses ? buildDay(buses, S.base, 'b') : []; S.fday = ferry ? buildDay(ferry, S.base, 'f') : []; S.byKey = new Map([...S.day, ...S.bday, ...S.fday].map(t => [t.key, t]));
-  idx = index(net, S.day); idxB = buses ? index(buses, S.bday) : null; idxF = ferry ? index(ferry, S.fday) : null; if (S.feed) applyLive(); histogram();
+  S.day = buildDay(net, S.base); S.bday = buses ? buildDay(buses, S.base, 'b') : []; S.fday = ferry ? buildDay(ferry, S.base, 'f') : []; S.aday = ac ? buildDay(ac, S.base, 'a') : []; S.byKey = new Map([...S.day, ...S.bday, ...S.fday, ...S.aday].map(t => [t.key, t]));
+  idx = index(net, S.day); idxB = buses ? index(buses, S.bday) : null; idxF = ferry ? index(ferry, S.fday) : null; idxA = ac ? index(ac, S.aday) : null; if (S.feed) applyLive(); histogram();
   if (S.follow && !S.byKey.get(S.follow.key)) S.follow = null; else if (S.follow) S.follow = S.byKey.get(S.follow.key);
 }
 function index(n, trips) { const o = n.stations.map(() => []); for (const t of trips) for (let j = 0; j < t.n; j++) o[t.station(j)].push([t, j]); return o; }
@@ -216,7 +216,7 @@ const VIEWS = {
       if (R.walk) h += `<p class="mute" style="margin-top:12px">Or walk the whole way in ${dur(R.walk)}.</p>`;
       if (!R.options.length) h += `<p style="margin-top:14px">No trip found ${v.skip ? 'without BART ' : ''}${S.step ? 'without steps ' : ''}${v.by ? 'before' : 'in the four hours after'} ${hm(v.at ?? S.t)}. Try another time.</p>`;
       R.options.forEach((j, i) => { const F = fare(net, j), T = j.arrive - j.depart; h += `<button class="opt" data-do="opt:${i}" aria-expanded="${i === v.sel}"><div class="r"><b>${hm(j.depart).replace(/ [AP]M/, '')} to ${hm(j.arrive)}</b><span>${dur(T)}</span></div><div class="legs">${j.legs.filter(l => l.trip || l.walk > 45).map(l => l.trip ? `<i style="--c:${l.trip.route.c};--t:${l.trip.route.t};flex:${Math.max(4, (l.trip.arr(l.to) - l.trip.dep(l.from)) / T * 100)}">${esc(code(l.trip.route))}</i>` : `<i class="w" style="flex:${Math.max(3, l.walk / T * 100)}"></i>`).join('')}</div><small class="mute">${F.total ? '$' + (F.total / 100).toFixed(2) + ', ' : ''}${j.changes ? j.changes + (j.changes > 1 ? ' changes' : ' change') : 'no changes'}${changesOf(j).some(c => c.k === 'miss') ? ', <span class="warn">a change won’t work</span>' : changesOf(j).some(c => c.k === 'tight') ? ', <span class="warn">tight change</span>' : ''}</small></button>`; if (i === v.sel) h += steps(j, v, F) + remind(j, v); });
-      if (v.skip) h += '<p class="mute" style="margin-top:10px">AC Transit’s Transbay buses also cross the bay, and they aren’t in BayTrains yet. <a href="https://www.actransit.org/transbay" target="_blank" rel="noopener">See their times</a></p>';
+      if (v.skip && v.bus !== false) h += `<p class="mute" style="margin-top:12px">${ac ? 'AC Transit buses and ferries follow the timetable here, not live times.' : 'AC Transit’s buses didn’t load, so their trips are missing.'} When BART stops, they fill up fast. <a href="https://www.actransit.org/rider-alerts" target="_blank" rel="noopener">AC Transit alerts</a></p>`;
     }
     return h;
   },
@@ -253,7 +253,7 @@ const VIEWS = {
   install() { const ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1; return `<p>BayTrains can open from your home screen like an app, with nothing to install from a store.</p><ol class="how">${(ios ? ['In Safari, tap the Share button.', 'Tap Add to Home Screen, then Add.'] : phone() ? ['Open your browser’s menu.', 'Tap Add to home screen or Install app.'] : ['In Chrome or Edge, click the install button at the end of the address bar.', 'In Safari, choose File, then Add to Dock.']).map(q => `<li>${q}</li>`).join('')}</ol>${ios ? '<p class="mute">On an iPhone, alerts work only from the home screen version.</p>' : ''}`; },
   about() { const f = net.feeds; return `<p><b>BayTrains</b> shows every BART, Muni and Caltrain train on the hills they run through. ${sourceNote()}</p>
     <p class="mute" style="margin-top:10px">BART doesn’t publish train positions, so its trains are placed from arrival predictions. Between updates, all trains move by the timetable plus their delay.</p>
-    <p class="mute" style="margin-top:10px">Fares are adult Clipper estimates. Timetables run to ${f.bart.end} for BART, ${f.caltrain.end} for Caltrain and ${f.muni.end} for Muni${f.ferry ? `, and ${f.ferry.end} for SF Bay Ferry` : ''}. Buildings, streets and parks: Overture Maps, © OpenStreetMap contributors. Hills: AWS Terrain Tiles, drawn 1.5 times taller. Not affiliated with any agency.</p><p class="mute" style="margin-top:10px">Crowding comes from Muni’s own counters. Step-free stops come from each agency’s list, so check with the agency if you depend on it.</p>`; },
+    <p class="mute" style="margin-top:10px">Fares are adult Clipper estimates. Timetables run to ${f.bart.end} for BART, ${f.caltrain.end} for Caltrain and ${f.muni.end} for Muni${f.ferry ? `, ${f.ferry.end} for SF Bay Ferry` : ''}${f.ac ? `, ${f.ac.end} for AC Transit` : ''}. Buildings, streets and parks: Overture Maps, © OpenStreetMap contributors. Hills: AWS Terrain Tiles, drawn 1.5 times taller. Not affiliated with any agency.</p><p class="mute" style="margin-top:10px">Crowding comes from Muni’s own counters. Step-free stops come from each agency’s list, so check with the agency if you depend on it.</p>`; },
 };
 /** Trains of the other systems someone on `t` could change to at stop `j`. `miss` is the departure they'd have caught if everything were on time. */
 function changes(t, j) {
@@ -286,7 +286,7 @@ const legsOut = j => j.legs.map(l => l.trip ? { t: l.trip.key, f: l.from, o: l.t
 function saveGo() { const G = S.go; store.set('trip', G && { day: S.base, built: net.built, from: G.from, to: G.to, legs: legsOut(G.j), said: [...G.said], arrive: G.j.arrive, depart: G.j.depart, key: G.j.key }); }
 /** Pick a trip back up after the page was closed, if it's still going on. */
 async function resumeGo() {
-  const q = store.get('trip', null); if (!q || q.day !== S.base || q.built !== net.built || S.t > q.arrive + 1800) { if (q) store.set('trip', null); return; } if (q.legs.some(l => l.t && l.t[0] !== 'r')) await needBuses(true);
+  const q = store.get('trip', null); if (!q || q.day !== S.base || q.built !== net.built || S.t > q.arrive + 1800) { if (q) store.set('trip', null); return; } if (q.legs.some(l => l.t && l.t[0] !== 'r')) await needBuses(true); if (q.legs.some(l => l.t?.[0] === 'a')) await needAc();
   const legs = q.legs.map(l => l.t ? { trip: S.byKey.get(l.t), from: l.f, to: l.o } : l); if (legs.some(l => 'trip' in l && !l.trip)) return; const rides = legs.filter(l => l.trip); S.go = { from: q.from, to: q.to, said: new Set(q.said), j: { legs, rides, depart: q.depart, arrive: q.arrive, walk: legs.reduce((s, l) => s + (l.walk || 0), 0), slack: Infinity, changes: rides.length - 1, key: q.key } }; watch(); paint();
 }
 /** Every few seconds, also while the page is in the background: say what's due. */
@@ -314,9 +314,11 @@ const bartDown = () => S.live && (S.feed?.alerts || []).some(a => a.agency === '
 let busesIn = null; function needBuses(quiet) {
   if (!busesIn && !quiet) toast('Loading buses and ferries'); return busesIn ||= Promise.all([json('data/buses.json'), json('data/ferry.json')]).then(([b, f]) => { buses = decode(b); ferry = decode(f); graphB = new Graph([net, buses, ferry]); S.bday = buildDay(buses, S.base, 'b'); S.fday = buildDay(ferry, S.base, 'f'); for (const t of [...S.bday, ...S.fday]) S.byKey.set(t.key, t); idxB = index(buses, S.bday); idxF = index(ferry, S.fday); if (S.feed) applyLive(); }, e => { busesIn = null; throw e; });
 }
+/** AC Transit's buses, only for trips without BART: they're the other way across the bay, and a big download. */
+let acIn = null; const needAc = () => acIn ||= json('data/acbus.json').then(a => { ac = decode(a); graphA = new Graph([net, buses, ferry, ac]); S.aday = buildDay(ac, S.base, 'a'); for (const t of S.aday) S.byKey.set(t.key, t); idxA = index(ac, S.aday); }, () => { acIn = null; });
 async function solve(quiet) {
   const v = S.view; if (v.k !== 'plan') return; S.pick = null; if (!v.from || !v.to) return paint(true); const at = v.at ?? S.t;
-  if (v.bus !== false) await needBuses(); const g = v.bus !== false ? graphB : graph, tr = v.bus !== false ? S.day.concat(S.bday, S.fday) : S.day; if (S.view !== v || S.pick) return; v.mine = false; v.solved = S.t;
+  if (v.bus !== false) { await needBuses(); if (v.skip) await needAc(); } const wide = v.bus !== false && v.skip && ac, g = wide ? graphA : v.bus !== false ? graphB : graph, tr = v.bus !== false ? S.day.concat(S.bday, S.fday, wide ? S.aday : []) : S.day; if (S.view !== v || S.pick) return; v.mine = false; v.solved = S.t;
   v.res = plan(g, tr, v.from, v.to, at, { buses: v.bus !== false, arriveBy: !!v.by, skip: v.skip ? 'BART' : '', rules: S.step ? rules(g.nodes, net, out()) : null }); v.sel = 0; paint(!quiet); if (quiet) return marks(); frameTrip(); setTimeout(() => { if (S.view === v && $('hits').hidden) steps_.set(hashOf(v)); }, 200);
 }
 function frameTrip() { const j = S.view.res?.options[S.view.sel]; if (!j) return; const P = []; for (const l of j.legs) if (l.trip) { const o = {}; for (let u = 0; u <= 8; u++) { const M = l.trip.pat.m; along(l.trip.pat.shape, M[l.from] + (M[l.to] - M[l.from]) * u / 8, o); P.push({ x: o.x, z: o.z }); } } fit(P.concat(S.view.from, S.view.to)); }

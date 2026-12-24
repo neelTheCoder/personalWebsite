@@ -140,16 +140,16 @@ export function lastTrip(graph, trips, from, to, now) {
 const cents = n => n;
 /** Adult Clipper estimate. BART and Caltrain by distance, Muni and AC Transit flat for two hours, ferries by route, and the regional transfer discount. */
 export function fare(net, j) {
-  const F = net.fares, parts = []; let muni = -1e9, ac = -1e9, i = 0;
+  const F = net.fares, parts = []; let muni = -1e9, ac = -1e9, paid = 0, i = 0;
   const R = j.rides;
   while (i < R.length) {
     const a = R[i].trip.route.a, m = R[i].trip.route.m; let k = i;
-    if (a !== 'Muni') while (k + 1 < R.length && R[k + 1].trip.route.a === a) k++;
+    if (a !== 'Muni' && a !== 'AC Transit') while (k + 1 < R.length && R[k + 1].trip.route.a === a) k++;
     const st = (l, e) => l.trip.net.stations[l.trip.station(e)].n;
     if (a === 'BART') { const Z = F.bart.z, x = Z.indexOf(st(R[i], R[i].from)), y = Z.indexOf(st(R[k], R[k].to)); parts.push(['BART', x < 0 || y < 0 ? 0 : F.bart.f[x * Z.length + y], R[i]]); }
     else if (a === 'Caltrain') { const z = F.caltrain.z; parts.push(['Caltrain', F.caltrain.f[z[st(R[i], R[i].from)] + '>' + z[st(R[k], R[k].to)]] || 0, R[i]]); }
     else if (m === 'ferry') parts.push(['Ferry', F.ferry?.[R[i].trip.route.id] ?? 0, R[i]]);
-    else if (a === 'AC Transit') { const far = /^([A-Z]+|800)$/.test(R[i].trip.route.s), t = R[i].trip.dep(R[i].from); if (far) parts.push(['AC Transit', t - ac > 7200 ? 650 : 375, R[i]]); else if (t - ac > 7200) { ac = t; parts.push(['AC Transit', 275, R[i]]); } }
+    else if (a === 'AC Transit') { const want = /^([A-Z]+\d?|800)$/.test(R[i].trip.route.s) ? 650 : 275, t = R[i].trip.dep(R[i].from); if (t - ac > 7200) { ac = t; paid = 0; } if (want > paid) { parts.push(['AC Transit', want - paid, R[i]]); paid = want; } }       // a Transbay bus after a local one costs the difference
     else if (m === 'cable') parts.push(['Cable car', 900, R[i]]);
     else { const t = R[i].trip.dep(R[i].from); if (t - muni > 7200) { muni = t; parts.push(['Muni', 285, R[i]]); } }
     i = k + 1;
