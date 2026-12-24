@@ -1,5 +1,4 @@
-// Landmarks people search for. Coordinates are approximate entrances: [name, area, lat, lon].
-const P = `Ferry Building|San Francisco|37.7955|-122.3937
+const c=`Ferry Building|San Francisco|37.7955|-122.3937
 Oracle Park|San Francisco|37.7786|-122.3893
 Chase Center|San Francisco|37.7680|-122.3877
 Salesforce Tower and Transit Center|San Francisco|37.7897|-122.3966
@@ -57,9 +56,5 @@ San Jose City Hall|San Jose|37.3377|-121.8863
 The Tech Interactive|San Jose|37.3316|-121.8902
 Santana Row|San Jose|37.3209|-121.9479
 Hillsdale Shopping Center|San Mateo|37.5377|-122.3009
-Downtown Walnut Creek|Walnut Creek|37.8988|-122.0608`;
-const KX = Math.cos(37.77 * Math.PI / 180) * 111320;
-export const geo = (lat, lon) => ({ x: (lon + 122.42) * KX, z: -(lat - 37.77) * 110990 });
-export const PLACES = P.split('\n').map(l => { const [n, area, la, lo] = l.split('|'); return { n, area, ...geo(+la, +lo) }; });
-export const CITIES = [['San Francisco', 37.768, -122.436], ['Oakland', 37.806, -122.262], ['Berkeley', 37.872, -122.275], ['San Jose', 37.334, -121.888], ['Palo Alto', 37.445, -122.153], ['Fremont', 37.553, -121.982], ['Richmond', 37.937, -122.352], ['Concord', 37.976, -122.03], ['Hayward', 37.668, -122.083], ['San Mateo', 37.563, -122.323], ['Mountain View', 37.39, -122.082], ['Walnut Creek', 37.905, -122.063], ['Antioch', 38.0, -121.805], ['Gilroy', 37.006, -121.567], ['Dublin', 37.704, -121.91], ['Daly City', 37.688, -122.468], ['Redwood City', 37.486, -122.231]].map(([n, a, b]) => ({ n, ...geo(a, b) }));
-export const HOODS = [['Mission', 37.759, -122.4155], ['Castro', 37.7605, -122.4385], ['Sunset', 37.754, -122.494], ['Richmond District', 37.7795, -122.483], ['Noe Valley', 37.7505, -122.4335], ['Bayview', 37.733, -122.3885], ['Chinatown', 37.7955, -122.407], ['North Beach', 37.802, -122.411], ['SoMa', 37.777, -122.4065], ['Mission Bay', 37.7705, -122.3925], ['Potrero Hill', 37.7605, -122.4], ['Haight', 37.7702, -122.4455], ['Marina', 37.803, -122.437], ['Excelsior', 37.724, -122.426], ['Golden Gate Park', 37.7694, -122.484], ['Presidio', 37.7985, -122.4665], ['Pacific Heights', 37.7925, -122.4345], ['Nob Hill', 37.7935, -122.4155], ['Treasure Island', 37.8235, -122.3705], ['Alcatraz', 37.8267, -122.423]].map(([n, a, b]) => ({ n, ...geo(a, b) }));
+Downtown Walnut Creek|Walnut Creek|37.8988|-122.0608`,s=Math.cos(37.77*Math.PI/180)*111320,e=(a,n)=>({x:(n+122.42)*s,z:-(a-37.77)*110990}),t=c.split(`
+`).map(a=>{const[n,o,r,i]=a.split("|");return{n,area:o,...e(+r,+i)}}),S=[["San Francisco",37.768,-122.436],["Oakland",37.806,-122.262],["Berkeley",37.872,-122.275],["San Jose",37.334,-121.888],["Palo Alto",37.445,-122.153],["Fremont",37.553,-121.982],["Richmond",37.937,-122.352],["Concord",37.976,-122.03],["Hayward",37.668,-122.083],["San Mateo",37.563,-122.323],["Mountain View",37.39,-122.082],["Walnut Creek",37.905,-122.063],["Antioch",38,-121.805],["Gilroy",37.006,-121.567],["Dublin",37.704,-121.91],["Daly City",37.688,-122.468],["Redwood City",37.486,-122.231]].map(([a,n,o])=>({n:a,...e(n,o)})),l=[["Mission",37.759,-122.4155],["Castro",37.7605,-122.4385],["Sunset",37.754,-122.494],["Richmond District",37.7795,-122.483],["Noe Valley",37.7505,-122.4335],["Bayview",37.733,-122.3885],["Chinatown",37.7955,-122.407],["North Beach",37.802,-122.411],["SoMa",37.777,-122.4065],["Mission Bay",37.7705,-122.3925],["Potrero Hill",37.7605,-122.4],["Haight",37.7702,-122.4455],["Marina",37.803,-122.437],["Excelsior",37.724,-122.426],["Golden Gate Park",37.7694,-122.484],["Presidio",37.7985,-122.4665],["Pacific Heights",37.7925,-122.4345],["Nob Hill",37.7935,-122.4155],["Treasure Island",37.8235,-122.3705],["Alcatraz",37.8267,-122.423]].map(([a,n,o])=>({n:a,...e(n,o)}));export{S as CITIES,l as HOODS,t as PLACES,e as geo};

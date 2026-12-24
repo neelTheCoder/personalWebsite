@@ -19,7 +19,6 @@ svg{display:block}
 
 #ctl{position:fixed;top:16px;right:16px;display:grid;gap:10px;z-index:4}
 #ctl button{width:48px;height:48px;border-radius:24px;background:var(--bg);box-shadow:var(--shade);display:grid;place-items:center}
-#north .n{fill:var(--go);stroke:var(--go)}
 #when{position:fixed;top:16px;left:50%;transform:translateX(-50%);height:48px;border-radius:24px;background:var(--bg);box-shadow:var(--shade);padding:0 20px;display:flex;gap:12px;align-items:center;white-space:nowrap;z-index:4}#when b{color:var(--go);font-weight:500}
 
 #panel{position:fixed;top:16px;left:16px;width:372px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:var(--bg);border-radius:18px;box-shadow:var(--shade);z-index:5;overflow:hidden}

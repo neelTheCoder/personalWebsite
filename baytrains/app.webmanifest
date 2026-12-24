@@ -1,7 +1,7 @@
 {
  "name": "BayTrains",
  "short_name": "BayTrains",
- "description": "Live 3D map of BART, Muni and Caltrain",
+ "description": "Live 3D map of BART, Muni, and Caltrain",
  "id": "/",
  "start_url": "./",
  "scope": "./",
