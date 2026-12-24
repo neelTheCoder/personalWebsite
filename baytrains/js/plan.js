@@ -6,7 +6,8 @@ const REACH = 520;                       // metres you'd walk between two stops
 
 /** Nodes are stations: rail first, then bus stops when they are loaded. */
 export class Graph {
-  constructor(nets) {
+  constructor(nets, streets = null) {
+    this.streets = streets; this.flat = false; this.paved = new Set();
     this.nodes = []; this.base = new Map(); this.grid = new Map();
     for (const n of nets) { this.base.set(n, this.nodes.length); n.stations.forEach((s, i) => this.nodes.push({ ...s, i, net: n, id: this.nodes.length })); }
     for (const n of this.nodes) { const k = this.cell(n.x, n.z); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(n); }
@@ -19,13 +20,26 @@ export class Graph {
     for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) for (const n of this.grid.get((cx + i) * 4096 + cz + j) || []) { const d = Math.hypot(n.x - x, n.z - z); if (d <= r) o.push({ n, d }); }
     return o.sort((a, b) => a.d - b.d);
   }
+  /** Seconds on foot between a place and a stop: along the streets when they're loaded, and an estimate until then. */
+  onFoot(p, n, d) { return this.streets?.known(p, this.flat)?.seconds(n) ?? walkTime(d); }
+  /** Changes between stops start as estimates. This looks up the ones a plan uses, and says whether any was far enough off to plan again. */
+  async pave(options, flat) {
+    if (this.flat !== flat) { this.flat = flat; this.paved.clear(); } let off = false; if (!this.streets) return off;
+    for (const j of options) for (const l of j.legs) {
+      if (l.trip || l.a < 0 || l.b < 0) continue; const A = this.nodes[l.a], B = this.nodes[l.b], f = await this.streets.from(A, 900, flat); l.path = f?.path(B); const k = l.a + '>' + l.b; if (this.paved.has(k)) continue; this.paved.add(k); this.paved.add(l.b + '>' + l.a);
+      const s = f?.seconds(B); if (s == null) continue; const w = s + (A.a !== B.a ? 45 : 20); if (Math.abs(w - l.walk) > 20) off = true; for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) { const e = this.foot[a].find(q => q[0] === b); if (e) e[1] = w; }
+    }
+    return off;
+  }
   /** Stops you could walk to, always including the few closest rail stations. `skip` leaves out one agency. */
   access(p, skip) {
-    if (p.node != null && this.nodes[p.node].a !== skip) { const n = this.nodes[p.node]; return [[n.id, 0], ...this.foot[n.id]]; }
+    if (p.node != null && this.nodes[p.node].a !== skip) { const n = this.nodes[p.node]; const f = this.streets?.known(p, this.flat); return [[n.id, 0], ...this.foot[n.id].map(([m, w]) => { const q = this.nodes[m], s = f?.seconds(q); return [m, s == null ? w : s + (n.a !== q.a ? 45 : 20)]; })]; }
     let r = this.near(p.x, p.z, 1100).filter(q => q.n.a !== skip); const hub = n => n.a !== skip && (n.net === this.nodes[0].net || skip && n.a === FERRY);
     if (r.filter(q => hub(q.n)).length < 2) r = r.concat(this.nodes.filter(hub).map(n => ({ n, d: Math.hypot(n.x - p.x, n.z - p.z) })).filter(q => q.d < 6000 && !r.some(e => e.n === q.n)).sort((a, b) => a.d - b.d).slice(0, 3));
-    return r.map(q => [q.n.id, walkTime(q.d)]);
+    return r.map(q => [q.n.id, this.onFoot(p, q.n, q.d)]);
   }
+  /** How far out the streets are needed around a place: as far as the furthest stop `access` would offer. */
+  spread(p, skip) { return Math.max(...this.access(p, skip).map(([m]) => Math.hypot(this.nodes[m].x - p.x, this.nodes[m].z - p.z))); }
 }
 
 export function connections(graph, trips, from, to, allow) {

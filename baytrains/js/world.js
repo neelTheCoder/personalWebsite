@@ -1,8 +1,8 @@
 // The 3D scene: terrain, buildings, tracks and trains.
-import * as THREE from '../vendor/three.js?v=78db702c08';
-import { Fleet, stock } from './fleet.js?v=78db702c08';
-import { Rails, place, half } from './rails.js?v=78db702c08';
-import { EX, lerp } from './tiles.js?v=78db702c08';
+import * as THREE from '../vendor/three.js?v=4edd6573bc';
+import { Fleet, stock } from './fleet.js?v=4edd6573bc';
+import { Rails, place, half } from './rails.js?v=4edd6573bc';
+import { EX, lerp } from './tiles.js?v=4edd6573bc';
 export { EX };
 
 const V3 = THREE.Vector3, C = h => new THREE.Color(h);
@@ -182,15 +182,17 @@ export class World {
   }
   /** The track itself, built a few milliseconds at a time once the map is up. */
   async addRails(net) { const R = new Rails(this.scene, net), job = R.make(U, FOG, OUT); let t = performance.now(); while (!job.next().done) if (performance.now() - t > 5) { await new Promise(r => setTimeout(r)); t = performance.now(); } this.rails = R; }
-  /** Highlight ribbon for a planned trip or a followed train: list of [shape, from, to, colour] or straight walks. */
+  /** Highlight ribbon for a planned trip or a followed train: list of [shape, from, to, colour], or walks as points along the streets. */
   route(parts) {
-    if (this.hi) for (const m of this.hi) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } this.hi = [];
+    if (this.hi) for (const m of this.hi) { m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } this.hi = [];
     for (const p of parts || []) {
       const pts = []; if (p.shape) { const n = Math.max(2, Math.ceil((p.to - p.from) / 45)), o = {}; for (let i = 0; i <= n; i++) { place(p.shape, p.from + (p.to - p.from) * i / n, o); pts.push([o.x, o.h * EX, o.z, o.dx, o.dz]); } }
+      else if (p.path?.length > 1) { const L = p.path, Q = [L[0]]; for (let i = 1; i < L.length; i++) { const [x0, z0] = L[i - 1], [x1, z1] = L[i], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 20)); for (let k = 1; k <= n; k++) Q.push([x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n]); }
+        Q.forEach(([x, z], i) => { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; pts.push([x, this.height(x, z), z, (b[0] - a[0]) / l, (b[1] - a[1]) / l]); }); }
       else { const n = Math.max(2, Math.ceil(Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z) / 25)), L = Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z) || 1; for (let i = 0; i <= n; i++) { const x = p.a.x + (p.b.x - p.a.x) * i / n, z = p.a.z + (p.b.z - p.a.z) * i / n; pts.push([x, this.height(x, z), z, (p.b.x - p.a.x) / L, (p.b.z - p.a.z) / L]); } }
       const P = [], N = [], S = [], I = []; let d = 0; pts.forEach((q, i) => { if (i) d += Math.hypot(q[0] - pts[i - 1][0], q[2] - pts[i - 1][2]); for (const e of [-1, 1]) { P.push(q[0], q[1] + 1, q[2]); N.push(-q[4], q[3]); S.push(e, d, p.shape ? 0 : 1); } if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k, k - 1, k + 1); } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(N, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 3)); g.setIndex(I);
-      const m = new THREE.Mesh(g, trackMat(p.color, p.shape ? p.wide ? .6 : .78 : 0)); m.material.uniforms.uLane.value = p.lane || 0; m.material.uniforms.uCap.value = p.cap || 260; m.material.uniforms.uOwn.value = p.r && p.r.m !== 'bus' ? stock(p.r)[2] : 0; m.material.uniforms.uFrom.value = (p.at ?? 0) - (p.from ?? 0); m.material.uniforms.uRun = this.run; m.material.uniforms.uW = p.wide ? this.wideW ||= { value: 1 } : this.hiW ||= { value: 1 }; m.renderOrder = p.under ? 1.5 : 2.5; m.frustumCulled = false; this.scene.add(m); this.hi.push(m);
+      const m = new THREE.Mesh(g, trackMat(p.color, p.shape ? p.wide ? .6 : .78 : 0)); m.material.uniforms.uLane.value = p.lane || 0; m.material.uniforms.uCap.value = p.cap || 260; m.material.uniforms.uOwn.value = p.r && p.r.m !== 'bus' ? stock(p.r)[2] : 0; m.material.uniforms.uFrom.value = (p.at ?? 0) - (p.from ?? 0); m.material.uniforms.uRun = this.run; m.material.uniforms.uW = p.wide ? this.wideW ||= { value: 1 } : this.hiW ||= { value: 1 }; m.renderOrder = !p.shape ? -1 : p.under ? 1.5 : 2.5; m.frustumCulled = false; (p.shape ? this.scene : this.rail || this.scene).add(m); this.hi.push(m);      // walks are drawn over the city, so tall buildings can't hide the way
     }
   }
 

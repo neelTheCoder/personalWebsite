@@ -1,5 +1,5 @@
 // Which stations someone can use without steps, and which ones a broken elevator closes to them right now.
-import { heading } from './status.js?v=78db702c08';
+import { heading } from './status.js?v=4edd6573bc';
 
 // Muni's page of accessible Metro stops and Caltrain's accessibility page (both read December 24, 2026). Every bus, ferry and BART station has step-free access,
 // and so does every stop of the T. The F line's stops aren't on Muni's list, so they're left out, and nobody can roll onto a cable car.
