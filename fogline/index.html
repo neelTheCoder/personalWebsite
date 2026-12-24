@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/fogline/">
+<title>Fogline Bay transit</title>
+<meta name="claude:search" content="A 3D map of BART, Muni and Caltrain in the San Francisco Bay Area with every train moving on its line. Opens on the next trains at your stations. Search a station, corner or landmark, get directions with fares, ride along with a train, see how far you can get in a set time, and look at any other time of day. Works on a phone. Also called a live transit map, train tracker or trip planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12212a">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-mode="night">
+<canvas id="map" aria-label="3D map of Bay Area trains" tabindex="0"></canvas>
+<canvas id="ink" aria-hidden="true"></canvas>
+
+<div id="ctl" role="group" aria-label="Map controls">
+  <button id="menu" data-do="menu" aria-label="Map options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 9 5-9 5-9-5z"/><path d="m3.5 14 8.5 4.7 8.5-4.7"/></svg></button>
+  <button id="near" aria-label="Trains near me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7z"/></svg></button>
+  <button id="north" aria-label="Turn north up" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="n" d="m12 3 4 9H8z"/><path d="m12 21-4-9h8z"/></svg></button>
+</div>
+<button id="when" hidden><span></span><b>Back to now</b></button>
+
+<section id="panel" aria-label="Trains and trips">
+  <div id="grab" aria-hidden="true"></div>
+  <div id="head1"></div>
+  <div id="find" role="combobox" aria-expanded="false" aria-owns="hits" aria-haspopup="listbox">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="q" type="search" placeholder="Search a station or place" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search for a station, street corner or landmark" aria-controls="hits">
+    <button id="qx" hidden>Cancel</button>
+  </div>
+  <div id="scroll">
+    <ul id="hits" role="listbox" hidden></ul>
+    <main id="body"></main>
+    <div id="time" hidden>
+      <div id="clock"><b id="hm">--:--</b><span id="dates"><button id="prev" aria-label="Previous day">‹</button><span id="dt"></span><button id="next" aria-label="Next day">›</button></span></div>
+      <div id="day"><svg id="hist" preserveAspectRatio="none" aria-hidden="true"></svg><div id="hours" aria-hidden="true"></div><i id="nowmark" aria-hidden="true"></i><i id="knob" aria-hidden="true"></i>
+        <input id="scrub" type="range" min="0" max="1439" step="1" aria-label="Time of day"></div>
+      <div id="speed" role="group" aria-label="Playback speed"></div>
+    </div>
+  </div>
+</section>
+<div id="load"><strong>Fogline</strong><div id="bar"><i></i></div><p id="loadmsg"></p></div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

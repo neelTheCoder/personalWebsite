@@ -19,6 +19,12 @@
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]
+    },
+    {
+      "source": "/fogline/data/tiles/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800" }
+      ]
     }
   ],
   "rewrites": [
@@ -26,9 +32,18 @@
     { "source": "/quotes",    "destination": "/quotes.html" },
     { "source": "/taste",     "destination": "/taste.html" },
     { "source": "/bits",      "destination": "/bits.html" },
-    { "source": "/writing",   "destination": "/writing.html" }
+    { "source": "/writing",   "destination": "/writing.html" },
+    { "source": "/fogline/api/live",     "destination": "/api/fogline-live" },
+    { "source": "/fogline/api/feed/:id", "destination": "/api/fogline-feed?id=:id" }
   ],
   "redirects": [
     { "source": "/scholar",   "destination": "https://scholar.google.com/citations?user=HmP7D2EAAAAJ&hl=en&oi=sra", "permanent": false }
-  ]
+  ],
+  "functions": {
+    "api/fogline-live.mjs": {
+      "includeFiles": "{fogline/data/network.json,fogline/data/buses.json,api/_fogline/ids.json}",
+      "maxDuration": 30
+    },
+    "api/fogline-feed.mjs": { "maxDuration": 15 }
+  }
 }

@@ -1,0 +1,125 @@
+// Door-to-door planner: a connection scan over the day's trips, with walking between nearby stops.
+export const WALK = 1.25, DETOUR = 1.28;
+export const walkTime = d => d * DETOUR / WALK;
+const REACH = 520;                       // metres you'd walk between two stops
+
+/** Nodes are stations: rail first, then bus stops when they are loaded. */
+export class Graph {
+  constructor(nets) {
+    this.nodes = []; this.base = new Map(); this.grid = new Map();
+    for (const n of nets) { this.base.set(n, this.nodes.length); n.stations.forEach((s, i) => this.nodes.push({ ...s, i, net: n, id: this.nodes.length })); }
+    for (const n of this.nodes) { const k = this.cell(n.x, n.z); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(n); }
+    this.foot = this.nodes.map(n => this.near(n.x, n.z, n.net === nets[0] ? REACH : 260).filter(q => q.n !== n).map(q => [q.n.id, walkTime(q.d) + (n.a !== q.n.a ? 45 : 20)]));
+  }
+  cell(x, z) { return Math.floor(x / 600) * 4096 + Math.floor(z / 600); }
+  near(x, z, r) {
+    const o = [], k = Math.ceil(r / 600), cx = Math.floor(x / 600), cz = Math.floor(z / 600);
+    for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) for (const n of this.grid.get((cx + i) * 4096 + cz + j) || []) { const d = Math.hypot(n.x - x, n.z - z); if (d <= r) o.push({ n, d }); }
+    return o.sort((a, b) => a.d - b.d);
+  }
+  /** Stops you could walk to, always including the few closest rail stations. */
+  access(p) {
+    if (p.node != null) { const n = this.nodes[p.node]; return [[n.id, 0], ...this.foot[n.id]]; }
+    let r = this.near(p.x, p.z, 1100);
+    if (r.filter(q => q.n.net === this.nodes[0].net).length < 2) r = r.concat(this.nodes.filter(n => n.net === this.nodes[0].net).map(n => ({ n, d: Math.hypot(n.x - p.x, n.z - p.z) })).filter(q => q.d < 6000 && !r.some(e => e.n === q.n)).sort((a, b) => a.d - b.d).slice(0, 3));
+    return r.map(q => [q.n.id, walkTime(q.d)]);
+  }
+}
+
+export function connections(graph, trips, from, to, allow) {
+  const C = [];
+  for (const t of trips) {
+    if (t.gone || t.end < from || t.start > to || !allow(t)) continue;
+    const b = graph.base.get(t.net);
+    for (let j = 0; j < t.n - 1; j++) { const d = t.dep(j); if (d >= from && d <= to) C.push({ t, j, d, a: t.arr(j + 1), f: b + t.station(j), g: b + t.station(j + 1) }); }
+  }
+  return C.sort((p, q) => p.d - q.d || p.a - q.a);
+}
+
+/** Earliest arrival everywhere from the access list, starting at t0. */
+export function scan(graph, C, access, t0, goal) {
+  const N = graph.nodes.length, arr = new Float64Array(N).fill(Infinity), via = new Array(N), on = new Map(); let best = Infinity, end = -1;
+  const G = goal && new Map(goal);
+  const reach = (n, t, v) => { if (t < arr[n]) { arr[n] = t; via[n] = v; if (G && G.has(n) && t + G.get(n) < best) { best = t + G.get(n); end = n; } return true; } return false; };
+  for (const [n, w] of access) reach(n, t0 + w, { walk: w, from: -1 });
+  let lo = 0, hi = C.length; while (lo < hi) { const m = (lo + hi) >> 1; if (C[m].d < t0) lo = m + 1; else hi = m; }
+  for (let i = lo; i < C.length; i++) {
+    const c = C[i]; if (c.d > best) break;
+    let e = on.get(c.t);
+    if (!e) {
+      const v = via[c.f]; if (!v) continue;
+      const slack = v.ride ? 50 : 0;                     // time to change trains at one station
+      if (arr[c.f] + slack > c.d) continue;
+      on.set(c.t, e = { j: c.j, at: c.f });
+    }
+    if (reach(c.g, c.a, { ride: c.t, b: e.j, o: c.j + 1, from: e.at })) for (const [m, w] of graph.foot[c.g]) reach(m, c.a + w, { walk: w, from: c.g });
+  }
+  return { arr, via, best, end };
+}
+
+function unwind(graph, r, goal) {
+  const legs = []; let n = r.end, guard = 0; if (n < 0) return null;
+  const last = new Map(goal).get(n); if (last > 1) legs.push({ walk: last, a: n, b: -2 });
+  while (n >= 0 && guard++ < 24) {
+    const v = r.via[n]; if (!v) return null;
+    if (v.ride) legs.push({ trip: v.ride, from: v.b, to: v.o, a: v.from, b: n }); else if (v.walk > 1 || v.from >= 0) legs.push({ walk: v.walk, a: v.from, b: n });
+    n = v.from;
+  }
+  return legs.reverse();
+}
+
+function finish(legs, t0) {
+  const R = legs.filter(l => l.trip); if (!R.length) return null;
+  const first = R[0], lead = legs[0].walk && legs[0] !== first ? legs[0].walk : 0;
+  const depart = first.trip.dep(first.from) - lead - 30, last = R[R.length - 1];
+  const tail = legs[legs.length - 1].walk && legs[legs.length - 1] !== last ? legs[legs.length - 1].walk : 0;
+  const arrive = last.trip.arr(last.to) + tail, walk = legs.reduce((s, l) => s + (l.walk || 0), 0);
+  // tightest change, so the app can warn about it
+  let slack = Infinity;
+  for (let i = 1; i < R.length; i++) { const w = legs.slice(legs.indexOf(R[i - 1]) + 1, legs.indexOf(R[i])).reduce((s, l) => s + l.walk, 0); R[i].slack = R[i].trip.dep(R[i].from) - R[i - 1].trip.arr(R[i - 1].to) - w; slack = Math.min(slack, R[i].slack); }
+  return { legs, rides: R, depart, arrive, walk, slack, changes: R.length - 1, key: R.map(l => l.trip.key + ':' + l.from + ':' + l.to).join('|') };
+}
+
+/** A handful of sensible options leaving at or after t0 (or arriving by t0). */
+export function plan(graph, trips, from, to, t0, { buses = true, arriveBy = false, span = 4 * 3600 } = {}) {
+  const A = graph.access(from), B = graph.access(to), all = [], seen = new Set();
+  const lo = arriveBy ? t0 - span : t0, hi = arriveBy ? t0 : t0 + span;
+  const sets = [t => t.route.m !== 'bus']; if (buses) sets.push(() => true);
+  for (const allow of sets) {
+    const C = connections(graph, trips, lo, hi, allow); let t = lo;
+    for (let k = 0; k < (arriveBy ? 90 : 7); k++) {
+      const r = scan(graph, C, A, t, B); if (r.end < 0) break;
+      const L = unwind(graph, r, B), j = L && finish(L, t); if (!j) break;
+      if (arriveBy && j.arrive > t0) break;
+      if (!seen.has(j.key)) { seen.add(j.key); all.push(j); }
+      t = Math.max(t + (arriveBy && j.arrive < t0 - 5400 ? 1500 : 60), j.depart + 45);
+    }
+  }
+  const cost = j => (j.arrive - j.depart) + j.changes * 240 + j.walk * .7;
+  const rank = j => j.arrive + j.changes * 240 + j.walk * .4 + (j.slack < 120 ? 240 : 0) - (j.depart - t0) * .25;
+  const good = all.filter(j => !all.some(q => q !== j && q.depart >= j.depart && q.arrive <= j.arrive && cost(q) < cost(j)));
+  good.sort((a, b) => arriveBy ? b.depart - a.depart || cost(a) - cost(b) : rank(a) - rank(b));
+  const d = Math.hypot(from.x - to.x, from.z - to.z);
+  return { options: good.slice(0, 6), walk: d < 3200 ? walkTime(d) : 0 };
+}
+
+const cents = n => n;
+/** Adult Clipper estimate. BART and Caltrain by distance, Muni flat for two hours, and the regional transfer discount. */
+export function fare(net, j) {
+  const F = net.fares, parts = []; let muni = -1e9, i = 0;
+  const R = j.rides;
+  while (i < R.length) {
+    const a = R[i].trip.route.a, m = R[i].trip.route.m; let k = i;
+    if (a !== 'Muni') while (k + 1 < R.length && R[k + 1].trip.route.a === a) k++;
+    const st = (l, e) => l.trip.net.stations[l.trip.station(e)].n;
+    if (a === 'BART') { const Z = F.bart.z, x = Z.indexOf(st(R[i], R[i].from)), y = Z.indexOf(st(R[k], R[k].to)); parts.push(['BART', x < 0 || y < 0 ? 0 : F.bart.f[x * Z.length + y], R[i]]); }
+    else if (a === 'Caltrain') { const z = F.caltrain.z; parts.push(['Caltrain', F.caltrain.f[z[st(R[i], R[i].from)] + '>' + z[st(R[k], R[k].to)]] || 0, R[i]]); }
+    else if (m === 'cable') parts.push(['Cable car', 900, R[i]]);
+    else { const t = R[i].trip.dep(R[i].from); if (t - muni > 7200) { muni = t; parts.push(['Muni', 285, R[i]]); } }
+    i = k + 1;
+  }
+  let off = 0; const t = p => p[2].trip.dep(p[2].from);
+  for (let q = 1; q < parts.length; q++) if (parts[q][0] !== parts[q - 1][0] && parts[q][0] !== 'Cable car' && t(parts[q]) - t(parts[0]) < 7200) off += Math.min(285, parts[q][1]);
+  const sum = parts.reduce((s, p) => s + p[1], 0);
+  return { total: sum - off, off, parts: parts.map(p => [p[0], cents(p[1])]) };
+}
