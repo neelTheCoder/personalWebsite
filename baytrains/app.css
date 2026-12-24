@@ -15,7 +15,7 @@ h1,h2,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
 svg{display:block}
 #ctl svg,#find svg,.hd svg,.sw2 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #map,#ink{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#map{opacity:0;transition:opacity .6s}#map.on{opacity:1}#ink{pointer-events:none}#map:focus{outline:0}
+#map{opacity:0;transition:opacity .6s}#map.on{opacity:1}#ink{pointer-events:none;transition:opacity .6s}#ink.off{opacity:0}#map:focus{outline:0}
 
 #ctl{position:fixed;top:16px;right:16px;display:grid;gap:10px;z-index:4}
 #ctl button{width:48px;height:48px;border-radius:24px;background:var(--bg);box-shadow:var(--shade);display:grid;place-items:center}
@@ -44,6 +44,8 @@ svg{display:block}
 #cars .roll svg{animation:pull 1s cubic-bezier(.16,.9,.3,1)}#cars .roll .whl{animation:spin 1s cubic-bezier(.16,.9,.3,1)}#cars .roll .car{animation:rock .5s .55s ease-out}
 @keyframes pull{from{transform:translateX(-34px) scale(.86)}}@keyframes spin{from{transform:rotate(-400deg)}}@keyframes rock{40%{transform:translateY(-1.5px) rotate(-.7deg)}75%{transform:translateY(.5px) rotate(.3deg)}}
 #cars .car{transform-origin:57px 50px}
+#cars.in svg{animation:arrive 1.15s cubic-bezier(.12,.8,.25,1) backwards}#cars.in .whl{animation:wheels 1.15s cubic-bezier(.12,.8,.25,1) backwards}#cars.in .car{animation:rock .5s .85s ease-out}#cars.in button::before,#cars.in button::after{animation:lit .5s 1s backwards}
+#cars.in button:nth-of-type(2) :is(svg,.whl){animation-delay:.14s}#cars.in button:nth-of-type(1) :is(svg,.whl){animation-delay:.28s}@keyframes arrive{from{transform:translateX(-420px) scale(.9)}}@keyframes wheels{from{transform:rotate(-1500deg)}}@keyframes lit{from{opacity:0}}
 #find{display:flex;align-items:center;gap:10px;height:48px;margin:12px 12px 4px;padding:0 14px;border-radius:12px;background:var(--soft);color:var(--mute);flex:none}
 #find svg{width:20px;height:20px;flex:none}#find:focus-within{outline:2px solid var(--go)}
 #q{flex:1;height:48px;border:0;background:none;font-size:16px;color:var(--ink);outline:0;-webkit-appearance:none;appearance:none}#q::-webkit-search-cancel-button{display:none}
@@ -134,7 +136,7 @@ button.dep:hover,.row:hover{background:var(--soft)}
 #scrub{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:none}#day:focus-within{outline:3px solid var(--go);outline-offset:6px;border-radius:6px}
 #speed{display:flex;background:var(--soft);border-radius:12px;padding:4px;margin-top:14px}#speed button{flex:1;min-height:40px;text-align:center;border-radius:9px}#speed button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 
-#load{position:fixed;inset:0 0 0 404px;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;pointer-events:none;transition:opacity .5s}#load.off{opacity:0}
+#load{position:fixed;inset:0 0 0 404px;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;pointer-events:none;transition:opacity .55s,transform .9s cubic-bezier(.5,0,.9,.5)}#load.off{opacity:0;transform:scale(1.5)}
 #load strong{font:600 30px/1 Barlow,sans-serif;letter-spacing:-.2px}#load p{max-width:32ch}#load p:empty{display:none}
 #bar{width:132px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden}#bar i{display:block;height:100%;width:44%;border-radius:2px;background:var(--go);animation:pass 1.1s infinite cubic-bezier(.5,.1,.5,.9)}@keyframes pass{from{transform:translateX(-100%)}to{transform:translateX(230%)}}#load.bad #bar{display:none}
 .wait i{display:block;height:20px;margin:17px 0;border-radius:6px;background:var(--soft)}.wait i:nth-child(2){width:86%}.wait i:nth-child(3){width:72%}

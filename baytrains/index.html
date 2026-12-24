@@ -19,33 +19,33 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BART trains, Muni streetcars and cable cars crossing a 3D map of downtown San Francisco">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon-32.png?v=c7db304871" type="image/png" sizes="32x32">
-<link rel="icon" href="icon.svg?v=c7db304871" type="image/svg+xml" sizes="any">
-<link rel="apple-touch-icon" href="icon-180.png?v=c7db304871">
-<link rel="manifest" href="app.webmanifest?v=c7db304871">
+<link rel="icon" href="icon-32.png?v=c5b4155c72" type="image/png" sizes="32x32">
+<link rel="icon" href="icon.svg?v=c5b4155c72" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="icon-180.png?v=c5b4155c72">
+<link rel="manifest" href="app.webmanifest?v=c5b4155c72">
 <meta name="apple-mobile-web-app-title" content="BayTrains">
-<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="data/region0.json?v=c7db304871">
-<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="data/network.json?v=c7db304871">
-<script src="js/start.js?v=c7db304871"></script>
-<link rel="stylesheet" href="app.css?v=c7db304871">
-<link rel="modulepreload" href="js/app.js?v=c7db304871">
-<link rel="modulepreload" href="vendor/three.js?v=c7db304871">
-<link rel="modulepreload" href="js/world.js?v=c7db304871">
-<link rel="modulepreload" href="js/fleet.js?v=c7db304871">
-<link rel="modulepreload" href="js/rails.js?v=c7db304871">
-<link rel="modulepreload" href="js/status.js?v=c7db304871">
-<link rel="modulepreload" href="js/lines.js?v=c7db304871">
-<link rel="modulepreload" href="js/reports.js?v=c7db304871">
-<link rel="modulepreload" href="js/hit.js?v=c7db304871">
-<link rel="modulepreload" href="js/walk.js?v=c7db304871">
-<link rel="modulepreload" href="js/access.js?v=c7db304871">
-<link rel="modulepreload" href="js/nav.js?v=c7db304871">
-<link rel="modulepreload" href="js/trip.js?v=c7db304871">
-<link rel="modulepreload" href="js/sim.js?v=c7db304871">
-<link rel="modulepreload" href="js/plan.js?v=c7db304871">
-<link rel="modulepreload" href="js/places.js?v=c7db304871">
-<link rel="modulepreload" href="js/tiles.js?v=c7db304871">
-<link rel="modulepreload" href="vendor/earcut.js?v=c7db304871">
+<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="data/region0.json?v=c5b4155c72">
+<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="data/network.json?v=c5b4155c72">
+<script src="js/start.js?v=c5b4155c72"></script>
+<link rel="stylesheet" href="app.css?v=c5b4155c72">
+<link rel="modulepreload" href="js/app.js?v=c5b4155c72">
+<link rel="modulepreload" href="vendor/three.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/world.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/fleet.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/rails.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/status.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/lines.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/reports.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/hit.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/walk.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/access.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/nav.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/trip.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/sim.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/plan.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/places.js?v=c5b4155c72">
+<link rel="modulepreload" href="js/tiles.js?v=c5b4155c72">
+<link rel="modulepreload" href="vendor/earcut.js?v=c5b4155c72">
 </head>
 <body>
 <canvas id="map" aria-label="3D map of Bay Area trains" tabindex="0"></canvas>
@@ -61,7 +61,7 @@
 <section id="panel" aria-label="Trains and trips">
   <button id="grab" aria-label="Show more" aria-expanded="false"></button>
   <div id="head1"></div>
-  <div id="cars" role="group" aria-label="Choose a system">
+  <div id="cars" class="in" role="group" aria-label="Choose a system">
     <svg width="0" height="0" aria-hidden="true" style="position:absolute"><linearGradient id="beam"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></linearGradient></svg>
     <button data-do="sys:BART" aria-pressed="true" aria-label="BART"><svg viewBox="0 0 114 58" aria-hidden="true"><path class="beam" d="M106 42 150 32v26L106 45z" fill="url(#beam)"/><g class="car"><path class="sh" d="M5 48V17q0-6 6-6h73q8 0 12 8l12 23q3 6-4 6z" fill="#eef2f4"/><path d="M84 11q8 0 12 8l8.3 16H91q-4 0-5-4l-4-20z" class="gl" fill="#10161a"/><path d="M5 31h85l11.9.1L108 42q3 6-4 6H5z" class="bd"/><path d="M5 17q0-6 6-6h73q3 0 5.5 1.3L5 13.5z" class="rf" fill="#c3ccd1"/><g class="win"><rect x="10" y="16" width="13" height="11" rx="2"/><rect x="38" y="16" width="13" height="11" rx="2"/><rect x="54" y="16" width="13" height="11" rx="2"/></g><g class="win"><rect x="26" y="16" width="4" height="11" rx="1"/><rect x="31" y="16" width="4" height="11" rx="1"/><rect x="70" y="16" width="4" height="11" rx="1"/><rect x="75" y="16" width="4" height="11" rx="1"/></g><text x="48" y="45" text-anchor="middle">BART</text><rect class="lamp" x="100" y="40.5" width="6" height="4" rx="2"/></g><g transform="translate(16 51)"><g class="whl"><circle r="5" fill="#2b353b"/><path d="M-5 0H5M0-5V5" stroke="#8f9ba1" stroke-width="1.4"/><circle r="1.8" fill="#8f9ba1"/></g></g><g transform="translate(29 51)"><g class="whl"><circle r="5" fill="#2b353b"/><path d="M-5 0H5M0-5V5" stroke="#8f9ba1" stroke-width="1.4"/><circle r="1.8" fill="#8f9ba1"/></g></g><g transform="translate(82 51)"><g class="whl"><circle r="5" fill="#2b353b"/><path d="M-5 0H5M0-5V5" stroke="#8f9ba1" stroke-width="1.4"/><circle r="1.8" fill="#8f9ba1"/></g></g><g transform="translate(95 51)"><g class="whl"><circle r="5" fill="#2b353b"/><path d="M-5 0H5M0-5V5" stroke="#8f9ba1" stroke-width="1.4"/><circle r="1.8" fill="#8f9ba1"/></g></g></svg></button>
     <button data-do="sys:Caltrain" aria-pressed="false" aria-label="Caltrain"><svg viewBox="0 0 114 58" aria-hidden="true"><path class="beam" d="M106 42 150 32v26L106 45z" fill="url(#beam)"/><g class="car"><path d="M5 48V9q0-6 6-6h54q13 0 21 11l21 28q4 6-3 6z" class="sh" fill="#f4f6f7"/><path d="M71 3.5q9 1.5 15 10.5l13 17.5H85q-5 0-7-5z" class="gl" fill="#10161a"/><path d="M5 31h94l8 11q4 6-3 6H5z" class="bd"/><path d="M5 9q0-6 6-6h54l3 .2L69 6H5z" class="bd"/><g class="win"><rect x="10" y="9" width="10" height="7" rx="1.5"/><rect x="23" y="9" width="10" height="7" rx="1.5"/><rect x="36" y="9" width="10" height="7" rx="1.5"/><rect x="49" y="9" width="10" height="7" rx="1.5"/><rect x="10" y="20" width="10" height="7" rx="1.5"/><rect x="23" y="20" width="10" height="7" rx="1.5"/><rect x="36" y="20" width="10" height="7" rx="1.5"/><rect x="49" y="20" width="10" height="7" rx="1.5"/><rect x="62" y="20" width="10" height="7" rx="1.5"/></g><text x="48" y="45" text-anchor="middle">Caltrain</text><rect class="lamp" x="100" y="40.5" width="6" height="4" rx="2"/></g><g transform="translate(16 51)"><g class="whl"><circle r="5" fill="#2b353b"/><path d="M-5 0H5M0-5V5" stroke="#8f9ba1" stroke-width="1.4"/><circle r="1.8" fill="#8f9ba1"/></g></g><g transform="translate(29 51)"><g class="whl"><circle r="5" fill="#2b353b"/><path d="M-5 0H5M0-5V5" stroke="#8f9ba1" stroke-width="1.4"/><circle r="1.8" fill="#8f9ba1"/></g></g><g transform="translate(82 51)"><g class="whl"><circle r="5" fill="#2b353b"/><path d="M-5 0H5M0-5V5" stroke="#8f9ba1" stroke-width="1.4"/><circle r="1.8" fill="#8f9ba1"/></g></g><g transform="translate(95 51)"><g class="whl"><circle r="5" fill="#2b353b"/><path d="M-5 0H5M0-5V5" stroke="#8f9ba1" stroke-width="1.4"/><circle r="1.8" fill="#8f9ba1"/></g></g></svg></button>
@@ -87,6 +87,6 @@
 </section>
 <div id="load"><strong>BayTrains</strong><div id="bar"><i></i></div><p id="loadmsg" role="status"></p></div>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="js/app.js?v=c7db304871"></script>
+<script type="module" src="js/app.js?v=c5b4155c72"></script>
 </body>
 </html>

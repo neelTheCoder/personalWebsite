@@ -1,17 +1,17 @@
-import * as THREE from '../vendor/three.js?v=c7db304871';
-import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=c7db304871';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=c7db304871';
-import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=c7db304871';
-import { World, EX, cap } from './world.js?v=c7db304871';
-import { place, queue } from './rails.js?v=c7db304871';
-import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=c7db304871';
-import { KINDS } from './reports.js?v=c7db304871';
-import { stepFree, outages, liftWords, rules } from './access.js?v=c7db304871';
-import { nav } from './nav.js?v=c7db304871';
-import { choose as aim } from './hit.js?v=c7db304871';
-import { Streets } from './walk.js?v=c7db304871';
-import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=c7db304871';
-import { PLACES, CITIES, HOODS } from './places.js?v=c7db304871';
+import * as THREE from '../vendor/three.js?v=c5b4155c72';
+import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=c5b4155c72';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=c5b4155c72';
+import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=c5b4155c72';
+import { World, EX, cap } from './world.js?v=c5b4155c72';
+import { place, queue } from './rails.js?v=c5b4155c72';
+import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=c5b4155c72';
+import { KINDS } from './reports.js?v=c5b4155c72';
+import { stepFree, outages, liftWords, rules } from './access.js?v=c5b4155c72';
+import { nav } from './nav.js?v=c5b4155c72';
+import { choose as aim } from './hit.js?v=c5b4155c72';
+import { Streets } from './walk.js?v=c5b4155c72';
+import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=c5b4155c72';
+import { PLACES, CITIES, HOODS } from './places.js?v=c5b4155c72';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('baytrains.' + k) ?? localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('baytrains.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -519,15 +519,15 @@ const hopOf = q => { const h = S.hop; if (!h || !q.t) return -1; const s = (perf
 let ctl = null, seen = { x: 0, z: 0, dist: 1, yaw: 0 }, prev = performance.now(), slow = 0, fpsAvg = 16, resize = false;
 function frame(now) {
   if (resize) { resize = false; size(); }
-  const dt = Math.min(.1, (now - prev) / 1000); prev = now; fpsAvg += (dt * 1000 - fpsAvg) * .04; if (S.live) setClock(Date.now()); else if (S.rate) setClock(S.epoch + dt * 1000 * S.rate); if (S.t > 97000) setClock(S.epoch);
+  const dt = Math.max(0, Math.min(.1, (now - prev) / 1000)); prev = now; fpsAvg += (dt * 1000 - fpsAvg) * .04; if (S.live) setClock(Date.now()); else if (S.rate) setClock(S.epoch + dt * 1000 * S.rate); if (S.t > 97000) setClock(S.epoch);
   keys(dt); world.light(S.ymd, S.t % 86400); S.night = world.night; const m = S.night > .5 ? 'night' : 'day'; if (document.documentElement.dataset.mode !== m) { document.documentElement.dataset.mode = m; marks(); }
   if (S.track) { const p = S.view.k === 'train' && S.view.key === S.track.key && !S.follow && S.track.at(S.t, {}); if (!p) S.track = null; else { const o = place(S.track.pat.shape, p.d + S.track.off, {}); world.goal.x = o.x; world.goal.z = o.z; } }
   if (S.follow) { const p = S.follow.at(S.t, {}); if (p) { const o = place(S.follow.pat.shape, p.d + S.follow.off - (S.follow.push || 0) + (S.follow.route.a === 'Muni' ? 1 : 46), {}); world.goal.x = o.x; world.goal.z = o.z; const a = Math.atan2(o.dx, o.dz); if (S.head != null) world.goal.yaw += Math.atan2(Math.sin(a - S.head), Math.cos(a - S.head)); S.head = a; if (S.rate <= 1) world.view.x += (o.x - world.view.x) * .25, world.view.z += (o.z - world.view.z) * .25;} }
   const ox = phone() ? 0 : -190, oy = phone() ? Math.min(sh, innerHeight * .6) / 2 : 0, kk = 1 - Math.exp(-dt * 6); world.cut = !!S.follow; world.bold = S.sys === 'Caltrain' && !wide(); world.slim = S.view.k === 'line' || world.view.dist > 42000; world.ox = (world.ox ?? ox) + (ox - (world.ox ?? ox)) * kk; world.oy = (world.oy ?? oy) + (oy - (world.oy ?? oy)) * kk; world.frame(dt, now / 1000); world.begin(); const o = {}; if (net) S.cars = [];
   const run = L => { for (const t of L) { if (t.start > S.t + 45) { if (t.t0 > S.t + 1800) break; continue; } if (S.trip ? !S.trip.has(t.key) : !visible(t.route)) continue; const p = t.at(S.t, o); if (!p) continue; if (t.off) { t.off *= Math.exp(-dt * 1.2); if (Math.abs(t.off) < 1) t.off = 0; } (t.route.m === 'bus' ? road : rail).push({ t, r: t.route, s: t.pat.shape, d: p.d + t.off, l: laneOf(t) }); } }, road = [], rail = [];
   if (net) { if (S.on.bus || S.trip) run(S.bday); run(S.day); } if (net && S.live && S.feed?.loose) for (const f of S.feed.loose) if (visible(f.r)) (f.r.m === 'bus' ? road : rail).push(Object.assign(f, { l: 0, d: f.d0 ??= f.d }));
-  queue(rail, S.rate > 1 ? 1 : dt); for (const L of [road, rail]) for (const q of L) { const p = world.train(q.s, q.d, q.l, q.r, colOf(q.r), S.follow && S.follow === q.t, hopOf(q)); if (q.t) S.cars.push({ t: q.t, x: p.px, y: p.py, z: p.pz, b: p.b, n: p.n, r: p.r }); }
-  world.end(); world.render(); const G = world.goal; if (Math.abs(G.x - seen.x) + Math.abs(G.z - seen.z) > G.dist * .06 || Math.abs(G.dist / seen.dist - 1) > .1 || Math.abs(G.yaw - seen.yaw) > .15) { seen = { ...G }; world.stream(tile, ahead); } if (net) { overlay(); tick(); } $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - restYaw), Math.cos(world.goal.yaw - restYaw))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; const c = $('ctl').getBoundingClientRect(); ctl = [c.left - 4, c.top - 4, c.right + 4, c.bottom + 4]; if (net && ['home', 'line', 'station', 'train', 'alerts', 'night', 'plan'].includes(S.view.k) && $('hits').hidden) { const v = S.view; if (v.k === 'plan' && S.live && v.at == null && !v.by && !v.mine && !v.sel && v.res?.options[0] && S.t > v.solved + 5 && !mine(v.res.options[0]) && (S.t > Math.max(v.res.options[0].depart + 30, v.solved + 20) || v.res.options.some(j => changesOf(j).some(c => c.k === 'miss')))) { v.solved = S.t; solve(true); } else paint(); } world.stream(tile, ahead); if (!S.sharp && (world.settled || world.view.dist > 12000)) sharpen(); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
+  queue(rail, S.rate > 1 ? 1 : dt); for (const L of [road, rail]) for (const q of L) { let hop = hopOf(q); if (world.opening) { const a = along(q.s, q.d, {}); hop = world.since(a.x, a.z) - .12; if (hop < 0) continue; } const p = world.train(q.s, q.d, q.l, q.r, colOf(q.r), S.follow && S.follow === q.t, hop); if (q.t) S.cars.push({ t: q.t, x: p.px, y: p.py, z: p.pz, b: p.b, n: p.n, r: p.r }); }
+  world.end(); world.render(); const G = world.goal; if (Math.abs(G.x - seen.x) + Math.abs(G.z - seen.z) > G.dist * .06 || Math.abs(G.dist / seen.dist - 1) > .1 || Math.abs(G.yaw - seen.yaw) > .15) { seen = { ...G }; world.stream(tile, ahead); } if (net) { overlay(); tick(); } $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - restYaw), Math.cos(world.goal.yaw - restYaw))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; const c = $('ctl').getBoundingClientRect(); ctl = [c.left - 4, c.top - 4, c.right + 4, c.bottom + 4]; if (net && ['home', 'line', 'station', 'train', 'alerts', 'night', 'plan'].includes(S.view.k) && $('hits').hidden) { const v = S.view; if (v.k === 'plan' && S.live && v.at == null && !v.by && !v.mine && !v.sel && v.res?.options[0] && S.t > v.solved + 5 && !mine(v.res.options[0]) && (S.t > Math.max(v.res.options[0].depart + 30, v.solved + 20) || v.res.options.some(j => changesOf(j).some(c => c.k === 'miss')))) { v.solved = S.t; solve(true); } else paint(); } world.stream(tile, ahead); if (!S.sharp && !world.intro && (world.settled || world.view.dist > 12000)) sharpen(); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
   requestAnimationFrame(frame);
 }
 function size() { const w = innerWidth, h = innerHeight; world.r.setPixelRatio(Math.min(devicePixelRatio, world.maxPR)); world.size(w, h); S.pr = Math.min(2, devicePixelRatio); ink.width = w * S.pr; ink.height = h * S.pr; } addEventListener('resize', () => { resize = true; if (!phone()) document.body.style.removeProperty('--sheet'); else if ($('hits').hidden) rest(); });
@@ -537,14 +537,14 @@ const pts = new Map(); let moved = 0, from0 = [0, 0], pinch = null; const el = $
 const pan = (dx, dy) => { const g = world.goal, k = g.dist * 2 * Math.tan(world.cam.fov * Math.PI / 360) / world.h, c = Math.cos(g.yaw), s = Math.sin(g.yaw), y = dy / Math.max(.45, Math.sin(g.pitch)); g.x -= (dx * c + y * s) * k; g.z -= (-dx * s + y * c) * k; g.x = Math.max(-26000, Math.min(77000, g.x)); g.z = Math.max(-33000, Math.min(87000, g.z)); S.track = null; world.glide = 0; if (S.follow) { S.follow = null; paint(); } };
 const zoom = (f, x, y) => { const g = world.goal, d = Math.max(160, Math.min(110000, g.dist * f)), r = d / g.dist; if (!S.follow && x != null) { const p = world.pick(x, y); if (p) { g.x = p.x + (g.x - p.x) * r; g.z = p.z + (g.z - p.z) * r; } } g.dist = d; };
 const turn = (a, b) => { const g = world.goal; g.yaw += a; g.pitch = Math.max(.16, Math.min(1.55, g.pitch + b)); };
-el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) { moved = 0; from0 = [e.clientX, e.clientY]; } else moved = 99; pinch = null; if (!S.pick) hide(); else $('q').blur(); });
+el.addEventListener('pointerdown', e => { world.skip(); el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) { moved = 0; from0 = [e.clientX, e.clientY]; } else moved = 99; pinch = null; if (!S.pick) hide(); else $('q').blur(); });
 el.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId); if (!p) { hover(e); return; } const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved = Math.max(moved, Math.hypot(e.clientX - from0[0], e.clientY - from0[1])); p[0] = e.clientX; p[1] = e.clientY;
   if (pts.size === 1) { if (e.buttons & 2 || e.ctrlKey || e.shiftKey) turn(-dx * .006, dy * .005); else if (moved > (e.pointerType === 'touch' ? 9 : 4)) pan(dx, dy); }
   else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (pinch) { zoom(pinch.d / d, mx, my); let t = an - pinch.an; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; const flat = Math.abs(d - pinch.d) < 2.5 && Math.abs(t) < .02; turn(t, flat ? (my - pinch.my) * .006 : 0); if (!flat) pan(mx - pinch.mx, my - pinch.my); } pinch = { d, an, mx, my }; }
 });
 const up = e => { const had = pts.delete(e.pointerId); pinch = null; if (had && !pts.size && moved < (e.pointerType === 'touch' ? 14 : 7) && e.type === 'pointerup' && e.button === 0) tap(e.clientX, e.clientY, e.pointerType !== 'mouse'); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
-el.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || !e.shiftKey) zoom(Math.exp(Math.max(-90, Math.min(90, e.deltaY)) * (e.ctrlKey ? .012 : .0022)), e.clientX, e.clientY); else turn(e.deltaY * .003, 0); }, { passive: false });
+el.addEventListener('wheel', e => { e.preventDefault(); world.skip(); if (e.ctrlKey || !e.shiftKey) zoom(Math.exp(Math.max(-90, Math.min(90, e.deltaY)) * (e.ctrlKey ? .012 : .0022)), e.clientX, e.clientY); else turn(e.deltaY * .003, 0); }, { passive: false });
 const nearest = (x, y, touch) => aim(x, y, { cars: S.cars || [], body: world.body, project: (a, b, c, o) => world.project(a, b, c, o), focal: world.h / 2 / Math.tan(world.cam.fov * Math.PI / 360), stations: shownS, touch, far: world.view.dist > 5200 });
 function hover(e) { const h = nearest(e.clientX, e.clientY, e.pointerType === 'touch'); el.style.cursor = h ? 'pointer' : 'grab'; el.title = h?.t ? `${h.t.route.n}, ${heading(h.t, h.t.at(S.t, {})?.stop || 0).toLowerCase()} to ${headsign(h.t)}` : ''; }
 function tap(x, y, touch) { if (!net) return;
@@ -553,7 +553,7 @@ function tap(x, y, touch) { if (!net) return;
   if (S.pick) { const k = S.pick; make().then(q => { if (k === 'home') setHome(q); else if (k === 'leave') setLeave(q); else if (k === 'reach') { hide(); go(reach(q)); fitReach(); } else setEnd(k, q); }); } else if (S.view.k !== 'home') home(); else if (world.view.dist < 2600) make().then(q => go({ k: 'place', p: q }));
 }
 const down = new Set(); addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === '/') { e.preventDefault(); $('q').focus(); } else if (k === 'escape') S.view.k === 'home' ? (S.only = null, marks()) : steps_.back(); else if (k === 'n') toNow(); else if (k === 'f' && S.view.k === 'train') ACT.follow(); else if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); S.rate = S.rate ? 0 : 1; if (!S.rate) S.live = false; chrome(); } else down.add(k); }); addEventListener('keyup', e => down.delete(e.key.toLowerCase())); addEventListener('blur', () => down.clear());
-function keys(dt) { if (!down.size) return; const k = dt * 620, h = (a, b) => down.has(a) || down.has(b); if (h('arrowleft', 'a')) pan(k, 0); if (h('arrowright', 'd')) pan(-k, 0); if (h('arrowup', 'w')) pan(0, k); if (h('arrowdown', 's')) pan(0, -k); if (down.has('q')) turn(-dt * 1.3, 0); if (down.has('e')) turn(dt * 1.3, 0); if (h('+', '=')) zoom(Math.exp(-dt * 1.6)); if (h('-', '_')) zoom(Math.exp(dt * 1.6)); }
+function keys(dt) { if (!down.size) return; world.skip(); const k = dt * 620, h = (a, b) => down.has(a) || down.has(b); if (h('arrowleft', 'a')) pan(k, 0); if (h('arrowright', 'd')) pan(-k, 0); if (h('arrowup', 'w')) pan(0, k); if (h('arrowdown', 's')) pan(0, -k); if (down.has('q')) turn(-dt * 1.3, 0); if (down.has('e')) turn(dt * 1.3, 0); if (h('+', '=')) zoom(Math.exp(-dt * 1.6)); if (h('-', '_')) zoom(Math.exp(dt * 1.6)); }
 $('north').onclick = () => { world.goal.yaw = 0; world.goal.pitch = Math.min(world.goal.pitch, 1.05); };
 let canLocate = window === window.top && !!navigator.geolocation; $('near').hidden = !canLocate;     // embedded pages can't ask for location
 // Asks for your location. Indoors a phone can take too long over an exact fix, so a rough one is the second try. A browser asks only once: after a no, the page has to
@@ -627,13 +627,14 @@ function ahead(k) { if (navigator.connection?.saveData) return; for (const kind 
 function sharpen() { S.sharp = true; const { x0, z0, nx, nz, cell } = world.G; file('data/region1.json').then(buf => work({ kind: 'region', buf, x0, z0, nx, nz, size: cell })).then(r => world.ground(r)).catch(() => setTimeout(() => { S.sharp = false; }, 20000)); }
 (async () => {
   try {
+    const show = !calm && !location.hash.startsWith('#/'); if (show) { world.open(); $('ink').classList.add('off'); }
     size(); setClock(Date.now()); const up = region.then(r => { world.ground(r); $('map').classList.add('on'); prev = performance.now(); requestAnimationFrame(frame); });   // the land shows first, trains join when their timetable is in
     net = decode(await netFile); graph = new Graph([net], streets); world.addTracks(net); world.addFleet(1600);
     const IMP = { Embarcadero: 0, 'Downtown Berkeley': 0, Millbrae: 0, MacArthur: 0, 'San Jose Diridon': 0, 'San Francisco': 0, 'Daly City': 0, Richmond: 0, Antioch: 0 };
     S.rank = net.stations.map((s, i) => { const R = routesAt(net, i), metro = s.a !== 'Muni' || (s.n.length < 16 && !/&|\//.test(s.n)) || (/Chinatown|Union Sq|Yerba|UCSF/.test(s.n) && R.some(r => r.m === 'tram')), pr = s.a !== 'Muni' ? (s.n in IMP ? 0 : 1) : metro ? 2 : 3; return { ...s, i, pr, lbl: nice(s).replace(' International Airport', ' Airport'), max: [2e5, 60000, 7500, R.every(r => r.m === 'cable' || r.id === 'MF') ? 1800 : 3200][pr], lab: [2e5, 26000, 4600, R.every(r => r.m === 'cable' || r.id === 'MF') ? 1100 : 1900][pr] }; }).sort((a, b) => a.pr - b.pr);
     for (const s of S.rank) s.dup = s.a !== 'BART' && S.rank.some(q => q.a === 'BART' && Math.hypot(q.x - s.x, q.z - s.z) < 260 && q.n.split(' ')[0] === s.n.split(' ')[0]);
     loadDay(); chrome(); marks(); paint(true); if (S.on.bus) needBuses(); if (!asked() && canLocate) navigator.permissions?.query({ name: 'geolocation' }).then(q => q.state === 'granted' && locate(null, true)).catch(() => {});
-    if (location.hash.startsWith('#/')) openLink(location.hash); steps_.start(); resumeGo().catch(() => {}); if (document.activeElement === $('q')) search($('q').value); poll(); await up; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700); world.warm(); setTimeout(() => world.addRails(net).then(marks), 400);
+    if (location.hash.startsWith('#/')) openLink(location.hash); steps_.start(); resumeGo().catch(() => {}); if (document.activeElement === $('q')) search($('q').value); poll(); await up; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700); world.warm(); world.dive(); setTimeout(() => $('ink').classList.remove('off'), 1900); setTimeout(() => $('cars').classList.remove('in'), 2500); setTimeout(() => world.addRails(net).then(marks), show ? 3300 : 400);   // the opening plays while the city loads, and the heavier track is built after it
   } catch (e) { console.error(e); $('load').classList.add('bad'); $('loadmsg').textContent = 'The map data did not load. Check your connection and reload.'; }
 })();
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.install = e; });
