@@ -1,0 +1,42 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": null,
+  "outputDirectory": ".",
+  "headers": [
+    {
+      "source": "/(js|vendor|data)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(app.css|app.webmanifest|icon.svg|icon-32.png|icon-180.png)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "regions": [
+    "sfo1"
+  ],
+  "functions": {
+    "api/live.mjs": {
+      "includeFiles": "{data/network.json,data/buses.json,api/_lib/ids.json}",
+      "maxDuration": 60
+    },
+    "api/feed.mjs": {
+      "maxDuration": 60
+    },
+    "api/report.mjs": {
+      "maxDuration": 10
+    }
+  }
+}
