@@ -1,16 +1,16 @@
-import * as THREE from '../vendor/three.js?v=1b3d02f559';
-import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=1b3d02f559';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=1b3d02f559';
-import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=1b3d02f559';
-import { World, EX, cap } from './world.js?v=1b3d02f559';
-import { place, queue } from './rails.js?v=1b3d02f559';
-import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=1b3d02f559';
-import { KINDS } from './reports.js?v=1b3d02f559';
-import { stepFree, outages, liftWords, rules } from './access.js?v=1b3d02f559';
-import { nav } from './nav.js?v=1b3d02f559';
-import { choose as aim } from './hit.js?v=1b3d02f559';
-import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=1b3d02f559';
-import { PLACES, CITIES, HOODS } from './places.js?v=1b3d02f559';
+import * as THREE from '../vendor/three.js?v=78db702c08';
+import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=78db702c08';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=78db702c08';
+import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=78db702c08';
+import { World, EX, cap } from './world.js?v=78db702c08';
+import { place, queue } from './rails.js?v=78db702c08';
+import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=78db702c08';
+import { KINDS } from './reports.js?v=78db702c08';
+import { stepFree, outages, liftWords, rules } from './access.js?v=78db702c08';
+import { nav } from './nav.js?v=78db702c08';
+import { choose as aim } from './hit.js?v=78db702c08';
+import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=78db702c08';
+import { PLACES, CITIES, HOODS } from './places.js?v=78db702c08';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('baytrains.' + k) ?? localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('baytrains.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -549,11 +549,11 @@ function type(start) {
   document.body.style.setProperty('--keys', (open ? Math.max(0, Math.round(H - v.offsetTop - v.height)) : 0) + 'px'); sheet(open ? Math.min(seen - 24, Math.max(236, seen * .6) + (S.pick ? 56 : 0)) : H * (S.pick ? .8 : .7));
 }
 if (window.visualViewport) for (const k of ['resize', 'scroll']) visualViewport.addEventListener(k, type);
-function sheet(h) { sh = Math.round(Math.max(84, Math.min(innerHeight - 56, h))); document.body.style.setProperty('--sheet', sh + 'px'); }
+function sheet(h) { sh = Math.round(Math.max(lowH, Math.min(innerHeight - 56, h))); panel.classList.toggle('shut', S.view.k !== 'home' && $('hits').hidden && sh <= lowH + 2); document.body.style.setProperty('--sheet', sh + 'px'); }
 function rest() {
   if (!phone() || !$('hits').hidden) return; const k = S.view.k, sc = $('scroll'), chrome0 = 14 + $('head1').offsetHeight + ($('find').hidden ? 0 : $('find').offsetHeight + 10) + ($('favs').hidden ? 0 : $('favs').offsetHeight) + ($('cars').hidden ? 0 : $('cars').offsetHeight); let inner = 18; for (const c of sc.children) if (!c.hidden) inner += c.offsetHeight + 8;
   const natural = chrome0 + inner + parseFloat(getComputedStyle(sc).paddingBottom) - 18, H = innerHeight, capAt = { home: H * .64, line: H * .52, train: S.follow ? 236 : 300, station: H * .5, place: H * .46, plan: H * .52, menu: H * .7, about: H * .6, alerts: H * .6 }[k] || H * .6;
-  restH = Math.min(natural, capAt); fullH = Math.min(natural, H - 56); lowH = 84; const home = k === 'home' && !S.pick;
+  restH = Math.min(natural, capAt); fullH = Math.min(natural, H - 56); lowH = chrome0 + parseFloat(getComputedStyle(sc).paddingBottom) - 18; const home = k === 'home' && !S.pick;
   if (home) { lowH = chrome0 + 8 + parseFloat(getComputedStyle(sc).paddingBottom) - 18; for (const c of $('body').children) { if (!c.matches('.note.stopped,.note.delay:not(.line),.note.night')) break; lowH += c.offsetHeight + 10; } }   // a stopped line or the last train home still shows
   sheet(home && !S.open ? lowH : restH); handle();
 }
