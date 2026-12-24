@@ -1,8 +1,8 @@
 // The 3D scene: terrain, buildings, tracks and trains.
-import * as THREE from '../vendor/three.js?v=c5b4155c72';
-import { Fleet, stock } from './fleet.js?v=c5b4155c72';
-import { Rails, place, half } from './rails.js?v=c5b4155c72';
-import { EX, lerp } from './tiles.js?v=c5b4155c72';
+import * as THREE from '../vendor/three.js?v=40a96d18af';
+import { Fleet, stock } from './fleet.js?v=40a96d18af';
+import { Rails, place, half } from './rails.js?v=40a96d18af';
+import { EX, lerp } from './tiles.js?v=40a96d18af';
 export { EX };
 
 const V3 = THREE.Vector3, C = h => new THREE.Color(h);
@@ -22,10 +22,9 @@ export function sunHeight(ymd, sec) {                    // good to about a degr
   return { alt: Math.asin(s) * 180 / Math.PI, ha };
 }
 
-const U = { uLand: { value: C(0) }, uPark: { value: C(0) }, uRoad: { value: C(0) }, uWater: { value: C(0) }, uDeep: { value: C(0) }, uWall: { value: C(0) }, uRoof: { value: C(0) }, uSky: { value: C(0) }, uSunC: { value: C(0) }, uSun: { value: new V3(.4, .8, .3) }, uAmb: { value: .6 }, uDir: { value: .5 }, uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uW: { value: 20 }, uLW: { value: 20 }, uCam: { value: new V3() }, uDim: { value: 0 }, uCut: { value: 0 }, uAt: { value: new V3() }, uG: { value: 1 }, uUp: { value: 1 }, uNear: { value: 0 }, uPx: { value: 1 }, uSide: { value: 0 }, uOpen: { value: 1e6 }, uLit: { value: .5 }, uMid: { value: new THREE.Vector2() } };
-// The opening spreads out from downtown: seconds since it reached a spot, below zero where it hasn't arrived yet. since() below is the same sum.
-const OPEN = 'uniform float uOpen,uLit;uniform vec2 uMid;float since(vec2 p){return uOpen-log(distance(p,uMid)/600.+1.)*.6;}float risen(vec2 p){if(uOpen>9.)return 1.;float q=clamp(since(p),0.,1.)-1.;return 1.+q*q*(3.3*q+2.3);}vec3 woken(vec3 c,vec2 p){if(uOpen>9.)return c;float s=since(p),a=smoothstep(-.12,.12,s);return mix(c*vec3(.6,.68,.76),c,a)+vec3(1.,.93,.78)*uLit*a*smoothstep(.5,.05,s);}';
-const FOG = `uniform vec3 uSky,uCam;uniform float uFog;vec3 fogged(vec3 c,vec3 p){float d=distance(p,uCam)*uFog;return mix(c,uSky,1.-exp(-d*d));}`;
+const U = { uLand: { value: C(0) }, uPark: { value: C(0) }, uRoad: { value: C(0) }, uWater: { value: C(0) }, uDeep: { value: C(0) }, uWall: { value: C(0) }, uRoof: { value: C(0) }, uSky: { value: C(0) }, uSunC: { value: C(0) }, uSun: { value: new V3(.4, .8, .3) }, uAmb: { value: .6 }, uDir: { value: .5 }, uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uW: { value: 20 }, uLW: { value: 20 }, uCam: { value: new V3() }, uDim: { value: 0 }, uCut: { value: 0 }, uAt: { value: new V3() }, uG: { value: 1 }, uUp: { value: 1 }, uNear: { value: 0 }, uPx: { value: 1 }, uSide: { value: 0 }, uBank: { value: 0 } };
+// uBank is a bank of fog lying low over the bay, so only towers and hilltops stand clear of it. It's there while the site opens.
+const FOG = `uniform vec3 uSky,uCam;uniform float uFog,uBank;vec3 fogged(vec3 c,vec3 p){float d=distance(p,uCam)*uFog,b=uBank*exp(-max(p.y,0.)*.03)*(1.+.3*sin(p.x*.0031+p.z*.0017)*sin(p.z*.0043));return mix(c,uSky,1.-exp(-d*d-b));}`;
 const OUT = `
 #include <colorspace_fragment>
 `;
@@ -33,7 +32,7 @@ const OUT = `
 const groundMat = tex => new THREE.ShaderMaterial({
   uniforms: { ...U, uMask: { value: tex }, uFine: { value: 0 } },
   vertexShader: `varying vec2 vUv;varying vec3 vP,vN;void main(){vUv=uv;vP=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-  fragmentShader: `uniform sampler2D uMask;uniform vec3 uLand,uPark,uRoad,uWater,uDeep,uSunC,uSun;uniform float uAmb,uDir,uNight,uTime,uFine;varying vec2 vUv;varying vec3 vP,vN;${FOG}${OPEN}
+  fragmentShader: `uniform sampler2D uMask;uniform vec3 uLand,uPark,uRoad,uWater,uDeep,uSunC,uSun;uniform float uAmb,uDir,uNight,uTime,uFine;varying vec2 vUv;varying vec3 vP,vN;${FOG}
   void main(){vec3 m=texture2D(uMask,vUv).rgb;vec3 n=normalize(vN);float l=max(dot(n,uSun),0.);
     float w=smoothstep(.35,.65,m.r),r=smoothstep(.22,.6,m.b);
     vec3 c=mix(uLand,uPark,smoothstep(.3,.7,m.g));c=mix(c,uRoad,smoothstep(.1,.5,m.b)*mix(.6,.95,uFine));
@@ -41,11 +40,11 @@ const groundMat = tex => new THREE.ShaderMaterial({
     c+=vec3(1.,.62,.3)*uNight*r*.055;
     float s=sin(vP.x*.011+uTime*.35+sin(vP.z*.007))*sin(vP.z*.013-uTime*.27);
     vec3 wc=mix(uDeep,uWater,.55+.22*s);wc=mix(wc,uRoad*.9,smoothstep(.35,.7,m.b));
-    c=woken(mix(c,wc,w),vP.xz);gl_FragColor=vec4(fogged(c,vP),1.);${OUT}}`,
+    c=mix(c,wc,w);gl_FragColor=vec4(fogged(c,vP),1.);${OUT}}`,
 });
 const buildingMat = (grow, x, z) => new THREE.ShaderMaterial({
   uniforms: { ...U, uGrow: grow, uO: { value: new THREE.Vector2(x, z) } },
-  vertexShader: `attribute vec4 aB;varying vec3 vP;varying vec2 vH;uniform float uGrow;uniform vec2 uO;${OPEN}void main(){float t=abs(aB.w)*.2,b=aB.z*.1,g=uGrow;vec3 p=vec3(uO.x+aB.x*.5,0.,uO.y+aB.y*.5);g*=risen(p.xz);p.y=b+(aB.w>0.?t:-6.)*g-16.*(1.-min(1.,g));vP=p;vH=vec2(t,b);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+  vertexShader: `attribute vec4 aB;varying vec3 vP;varying vec2 vH;uniform float uGrow;uniform vec2 uO;void main(){float t=abs(aB.w)*.2,b=aB.z*.1;vec3 p=vec3(uO.x+aB.x*.5,b+(aB.w>0.?t:-6.)*uGrow,uO.y+aB.y*.5);vP=p;vH=vec2(t,b);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
   fragmentShader: `uniform vec3 uWall,uRoof,uSun,uSunC,uAt;uniform float uAmb,uDir,uNight,uCut;varying vec3 vP;varying vec2 vH;${FOG}
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){if(uCut>0.){vec3 b=uAt-uCam;float k=dot(vP-uCam,b)/dot(b,b),q=distance(vP,uCam+b*clamp(k,0.,1.))/uCut;if(k<.99&&(q<.7||(q<1.&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<.5)))discard;}
@@ -61,12 +60,16 @@ const buildingMat = (grow, x, z) => new THREE.ShaderMaterial({
 const trackMat = (col, fade = 0) => new THREE.ShaderMaterial({ blending: 5, blendSrcAlpha: 200, blendDstAlpha: 201,
   uniforms: { ...U, uC: { value: C(col) }, uOn: { value: 1 }, uLane: { value: 0 }, uCap: { value: 260 }, uFade: { value: fade }, uOwn: { value: 0 }, uFrom: { value: 0 }, uRun: { value: 1e9 } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
   vertexShader: `attribute vec2 aN;attribute vec3 aS;uniform float uW,uLane,uLW,uCap,uOwn,uSide;varying float vS,vD,vT;varying vec3 vP;void main(){vec3 p=position;p.xz+=aN*(uLane*min(uLW,uCap)+uOwn*uSide+uW*aS.x*.5);p.y+=2.;vS=aS.x;vD=aS.y;vT=aS.z;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-  fragmentShader: `uniform vec3 uC,uLand,uWall;uniform float uW,uOn,uNight,uNear,uFade,uFrom,uRun;varying float vS,vD,vT;varying vec3 vP;${FOG}${OPEN}
-  void main(){float tip=uRun-abs(vD-uFrom),s=uOpen<9.?since(vP.xz):9.;if(tip<0.||s<0.)discard;if(vT>.5&&fract(vD/(uW*4.2))  >.7)discard;vec3 c=mix(uC,uC*.72,uNight*.55);c=mix(c,c*.55,smoothstep(.62,.8,abs(vS)));
-    c=mix(mix(uLand,uWall,.5),c,mix(.13,vT>.5?.72:1.,uOn));if(uRun<1e8)c=mix(vec3(1.),c,smoothstep(0.,uW*14.,tip));c=mix(vec3(1.),c,smoothstep(0.,.32,s));float a=1.-uFade*uNear;if(a<.01)discard;gl_FragColor=vec4(fogged(c,vP),a);${OUT}}`,
+  fragmentShader: `uniform vec3 uC,uLand,uWall;uniform float uW,uOn,uNight,uNear,uFade,uFrom,uRun;varying float vS,vD,vT;varying vec3 vP;${FOG}
+  void main(){float tip=uRun-abs(vD-uFrom);if(tip<0.)discard;if(vT>.5&&fract(vD/(uW*4.2))  >.7)discard;vec3 c=mix(uC,uC*.72,uNight*.55);c=mix(c,c*.55,smoothstep(.62,.8,abs(vS)));
+    c=mix(mix(uLand,uWall,.5),c,mix(.13,vT>.5?.72:1.,uOn));if(uRun<1e8)c=mix(vec3(1.),c,smoothstep(0.,uW*14.,tip));float a=1.-uFade*uNear;if(a<.01)discard;gl_FragColor=vec4(fogged(c,vP),a);${OUT}}`,
 });
 
-const lerp1 = (a, b, t) => a + (b - a) * t;
+const lerp1 = (a, b, t) => a + (b - a) * t, ease = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+/** A smooth path from a to b, leaving at speed m and arriving at speed n. */
+const glideTo = (a, m, b, n, t) => { const u = t * t, w = u * t; return a * (2 * w - 3 * u + 1) + m * (w - 2 * u + t) + b * (3 * u - 2 * w) + n * (w - u); };
+// The Golden Gate Bridge's south tower, the way south along the deck, how far back the opening starts and how fast it passes. Then the seconds it takes to cross and to climb.
+const GATE = { x: -4975, z: -4850, dx: .15, dz: .989, run: 2250, v: 2300 }, CROSS = 1.65, CLIMB = 2.25;
 /** Up, down, and a smaller second bounce, over three quarters of a second. */
 const bounce = t => t <= 0 || t >= .78 ? 0 : t < .46 ? Math.sin(Math.PI * t / .46) : .34 * Math.sin(Math.PI * (t - .46) / .32);
 function drop() { this.array = null; }                 // the graphics card has its own copy by then
@@ -89,7 +92,7 @@ export class World {
     this.H = h; if (this.base) { const a = this.base.geometry.attributes; for (const [k, v] of [['position', g.P], ['normal', g.N]]) { a[k].array.set(v); a[k].needsUpdate = true; } this.dip(this.tiles.values(), true); const m = this.base.material.uniforms.uMask; m.value.dispose(); m.value = this.mask(mask); return; }
     this.G = G; this.base = new THREE.Mesh(this.geo(g), groundMat(this.mask(mask))); this.base.frustumCulled = false; this.scene.add(this.base); this.has = new Set(G.tiles);
     // Far sea, so the horizon never shows an edge.
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(9e5, 9e5).rotateX(-Math.PI / 2).translate(0, -60, 0), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: `uniform vec3 uDeep,uWater;varying vec3 vP;${FOG}${OPEN}void main(){gl_FragColor=vec4(fogged(woken(mix(uDeep,uWater,.55),vP.xz),vP),1.);${OUT}}` })); sea.renderOrder = -1; this.scene.add(sea); this.icons();
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(9e5, 9e5).rotateX(-Math.PI / 2).translate(0, -60, 0), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: `uniform vec3 uDeep,uWater;varying vec3 vP;${FOG}void main(){gl_FragColor=vec4(fogged(mix(uDeep,uWater,.55),vP),1.);${OUT}}` })); sea.renderOrder = -1; this.scene.add(sea); this.icons();
   }
   mask(bmp) { const t = new THREE.Texture(bmp); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.onUpdate = () => bmp.close?.(); t.needsUpdate = true; return t; }
   geo({ P, N, T, A, I }) { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2], ['aH', A, 2]]) if (a) g.setAttribute(k, new THREE.BufferAttribute(a, n)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g; }
@@ -110,7 +113,7 @@ export class World {
   stream(load, ahead) {
     if (!this.vp || !this.G) return; this.load = load; this.ahead = ahead; const v = this.view, g = this.goal, T = this.G.tile, want = [], now = performance.now();
     const L = this.last ||= { x: g.x, z: g.z, t: now, vx: 0, vz: 0 }, dt = (now - L.t) / 1000; if (dt > .15) { const k = Math.min(1, dt * 1.6); L.vx += ((g.x - L.x) / dt - L.vx) * k; L.vz += ((g.z - L.z) / dt - L.vz) * k; L.x = g.x; L.z = g.z; L.t = now; }
-    const dist = this.intro ? g.dist : Math.max(g.dist, Math.min(v.dist, g.dist * 2)); if (dist > 26000) { this.trim(new Set(), 14); return; }
+    const dist = Math.max(g.dist, Math.min(v.dist, g.dist * 2)); if (dist > 26000) { this.trim(new Set(), 14); return; }
     const lead = Math.min(1, dist * .9 / (Math.hypot(L.vx, L.vz) * 1.5 + 1)) * 1.5, reach = Math.min(16000, 2600 + dist * 1.15), R = Math.ceil(reach / T) + 1, fx = g.x - Math.sin(g.yaw) * dist * .25 + L.vx * lead, fz = g.z - Math.cos(g.yaw) * dist * .25 + L.vz * lead;
     const ci = Math.floor(fx / T), cj = Math.floor(fz / T), next = [];
     for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { const k = i + '_' + j; if (!this.has.has(k)) continue; const d = Math.hypot(Math.max(0, Math.abs((i + .5) * T - fx) - T / 2), Math.max(0, Math.abs((j + .5) * T - fz) - T / 2)); if (d < reach) want.push([d + (this.seen(i, j) ? 0 : reach), k, i, j]); else if (d < reach + T * .8) next.push([d, k]); }
@@ -153,11 +156,13 @@ export class World {
   icons() {
     const P = [], I = [], A = []; const box = (x, z, w, d, y0, y1, a = 0, taper = 1) => { const k = P.length / 3, c = Math.cos(a), s = Math.sin(a); for (const [y, f] of [[y0, 1], [y1, taper]]) for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = u * w / 2 * f, q = v * d / 2 * f; P.push(x + p * c - q * s, y, z + p * s + q * c); A.push(1, y0); } for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; I.push(k + e, k + f, k + 4 + e, k + f, k + 4 + f, k + 4 + e); } I.push(k + 4, k + 5, k + 6, k + 4, k + 6, k + 7); };
     const KX = Math.cos(37.77 * Math.PI / 180) * 111320, xz = (la, lo) => [(lo + 122.42) * KX, -(la - 37.77) * 110990];
-    const mk = (col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.splice(0), 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(A.splice(0), 2)); g.setIndex(I.splice(0)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, uC: { value: C(col) } }, side: THREE.DoubleSide, vertexShader: `varying vec3 vP;${OPEN}void main(){vP=position;float g=risen(vP.xz);vP.y=vP.y*g-16.*(1.-min(1.,g));gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, fragmentShader: `uniform vec3 uC,uSun;uniform float uAmb,uDir,uNight;varying vec3 vP;${FOG}void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(n,uCam-vP)<0.)n=-n;gl_FragColor=vec4(fogged(uC*(uAmb+.1+uDir*max(dot(n,uSun),0.)),vP),1.);${OUT}}` })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); };
-    const span = (a, b, tw, deck, top, w) => { const [ax, az] = a, [bx, bz] = b, L = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax), px = -Math.sin(an) * w / 2, pz = Math.cos(an) * w / 2, at = u => [ax + (bx - ax) * u, az + (bz - az) * u]; const m = at(.5); box(m[0], m[1], L, w, deck - 5, deck, an);
+    const mk = (col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.splice(0), 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(A.splice(0), 2)); g.setIndex(I.splice(0)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, uC: { value: C(col) } }, side: THREE.DoubleSide, vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: `uniform vec3 uC,uSun;uniform float uAmb,uDir,uNight;varying vec3 vP;${FOG}void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(n,uCam-vP)<0.)n=-n;gl_FragColor=vec4(fogged(uC*(uAmb+.1+uDir*max(dot(n,uSun),0.)),vP),1.);${OUT}}` })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return m; };
+    const span = (a, b, tw, deck, top, w, hang) => { const [ax, az] = a, [bx, bz] = b, L = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax), px = -Math.sin(an) * w / 2, pz = Math.cos(an) * w / 2, at = u => [ax + (bx - ax) * u, az + (bz - az) * u]; const m = at(.5); if (!hang) box(m[0], m[1], L, w, deck - 5, deck, an);
       for (const u of tw) { const [x, z] = at(u); for (const s of [-1, 1]) box(x + px * s, z + pz * s, 11, 7, 0, top, an, .75); for (const y of [.55, .78, .97]) box(x, z, 7, w, top * y - 7, top * y, an); }
-      const ends = [0, ...tw, 1]; for (let q = 0; q < ends.length - 1; q++) { const N = 14, y = u => { const s = q === 0 ? u ** 1.8 : q === ends.length - 2 ? (1 - u) ** 1.8 : (2 * u - 1) ** 2; return deck + 4 + (top - deck - 4) * s; }; for (let i = 0; i < N; i++) for (const s of [-1, 1]) { const u0 = i / N, u1 = (i + 1) / N, p = at(ends[q] + (ends[q + 1] - ends[q]) * (u0 + u1) / 2); const [k0, k1] = [y(u0), y(u1)], l = L * (ends[q + 1] - ends[q]) / N; const k = P.length / 3, c = Math.cos(an) * l / 2, si = Math.sin(an) * l / 2; P.push(p[0] - c + px * s, k0, p[1] - si + pz * s, p[0] + c + px * s, k1, p[1] + si + pz * s, p[0] + c + px * s, k1 + 4.5, p[1] + si + pz * s, p[0] - c + px * s, k0 + 4.5, p[1] - si + pz * s); A.push(1, 0, 1, 0, 1, 0, 1, 0); I.push(k, k + 1, k + 2, k, k + 2, k + 3); } } };
-    span(xz(37.8083, -122.4755), xz(37.8323, -122.4801), [.225, .705], 75, 227, 28); mk('#d8472b');
+      const ends = [0, ...tw, 1]; for (let q = 0; q < ends.length - 1; q++) { const N = 14, y = u => { const s = q === 0 ? u ** 1.8 : q === ends.length - 2 ? (1 - u) ** 1.8 : (2 * u - 1) ** 2; return deck + 4 + (top - deck - 4) * s; }; for (let i = 0; i < N; i++) for (const s of [-1, 1]) { const u0 = i / N, u1 = (i + 1) / N, p = at(ends[q] + (ends[q + 1] - ends[q]) * (u0 + u1) / 2); const [k0, k1] = [y(u0), y(u1)], l = L * (ends[q + 1] - ends[q]) / N; const k = P.length / 3, c = Math.cos(an) * l / 2, si = Math.sin(an) * l / 2; P.push(p[0] - c + px * s, k0, p[1] - si + pz * s, p[0] + c + px * s, k1, p[1] + si + pz * s, p[0] + c + px * s, k1 + 4.5, p[1] + si + pz * s, p[0] - c + px * s, k0 + 4.5, p[1] - si + pz * s); A.push(1, 0, 1, 0, 1, 0, 1, 0); I.push(k, k + 1, k + 2, k, k + 2, k + 3); } }
+      if (hang) for (let q = 0; q < ends.length - 1; q++) { const n = Math.round(L * (ends[q + 1] - ends[q]) / 34); for (let i = 1; i < n; i++) { const u = i / n, f = q === 0 ? u ** 1.8 : q === ends.length - 2 ? (1 - u) ** 1.8 : (2 * u - 1) ** 2, p = at(ends[q] + (ends[q + 1] - ends[q]) * u); for (const s of [-1, 1]) box(p[0] + px * s, p[1] + pz * s, .9, .9, deck, deck + 4 + (top - deck - 4) * f, an); } } };
+    span(xz(37.8083, -122.4755), xz(37.8323, -122.4801), [.225, .705], 75, 227, 28, true); mk('#d8472b'); { const a = xz(37.8083, -122.4755), b = xz(37.8323, -122.4801), L = Math.hypot(b[0] - a[0], b[1] - a[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), at = (u, o) => [a[0] + (b[0] - a[0]) * u - Math.sin(an) * o, a[1] + (b[1] - a[1]) * u + Math.cos(an) * o];
+      box(...at(.5, 0), L, 27, 70, 75, an); mk('#7d868b'); for (let d = 12; d < L; d += 26) for (const o of [-6, 0, 6]) box(...at(d / L, o), 11, .5, 75, 75.25, an); this.lanes = mk('#f3efe2'); }   // the lane lines are only for the opening: from afar they would flicker
     span(xz(37.7868, -122.3890), xz(37.7974, -122.3765), [.18, .5, .82], 60, 158, 22); span(xz(37.7974, -122.3765), xz(37.8072, -122.3665), [.2, .5, .8], 60, 158, 22);
     const s = xz(37.7552, -122.4528), g = 254 * EX; for (const a of [0, 2.094, 4.189]) box(s[0] + Math.cos(a) * 17, s[1] + Math.sin(a) * 17, 7, 7, g - 20, g + 298, a, .5); for (const y of [90, 175, 230]) box(s[0], s[1], 36 - y * .06, 36 - y * .06, g + y, g + y + 7, .5); mk('#c9cdd0');
   }
@@ -246,21 +251,21 @@ export class World {
     const { alt, ha } = sunHeight(ymd, sec); let i = 0; while (i < SKY.length - 2 && alt > SKY[i + 1][0]) i++;
     const [a0, A] = SKY[i], [a1, B] = SKY[i + 1], u = Math.max(0, Math.min(1, (alt - a0) / (a1 - a0)));
     for (const [n, k] of [['uLand', 'land'], ['uPark', 'park'], ['uRoad', 'road'], ['uWater', 'water'], ['uDeep', 'deep'], ['uWall', 'wall'], ['uRoof', 'roof'], ['uSky', 'sky'], ['uSunC', 'sun']]) U[n].value.set(A[k]).lerp(this.c2 ||= C(0), 0).lerp(C(B[k]), u);
-    U.uAmb.value = A.amb + (B.amb - A.amb) * u; U.uDir.value = A.dir + (B.dir - A.dir) * u; U.uNight.value = this.night = A.night + (B.night - A.night) * u; U.uLit.value = .5 - .38 * this.night;
+    U.uAmb.value = A.amb + (B.amb - A.amb) * u; U.uDir.value = A.dir + (B.dir - A.dir) * u; U.uNight.value = this.night = A.night + (B.night - A.night) * u; this.r.setClearColor(U.uSky.value);
     const el = Math.max(.32, Math.min(1.1, Math.abs(alt) * Math.PI / 180)), az = alt > -6 ? ha : .7; U.uSun.value.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize(); this.alt = alt;
   }
-  /** Opening the site. The camera waits high over the bay until dive(), then comes down and round to the city while buildings rise and lines light up from downtown outward. */
-  open() { const g = this.goal, v = this.view; Object.assign(v, { x: g.x + 2600, z: g.z - 900, dist: g.dist * 3.3, yaw: g.yaw + 1.25, pitch: 1.05 }); this.intro = { t: 0, from: { ...v }, to: { ...g } }; U.uOpen.value = 0; U.uMid.value.set(g.x, g.z); }
-  dive() { if (this.intro) this.intro.go = true; }
-  /** Someone touched the map: stop performing and go straight to where they're heading. */
-  skip() { if (this.intro) { this.intro = null; this.rush = 4; } }
-  get opening() { return U.uOpen.value < 9; }
-  since(x, z) { return U.uOpen.value - Math.log(Math.hypot(x - U.uMid.value.x, z - U.uMid.value.y) / 600 + 1) * .6; }
-  /** Moves the opening on. The city starts to rise once downtown's buildings have arrived, or after a second and a half without them. */
-  descend(dt) {
-    const I = this.intro, g = this.goal, v = this.view, T = this.G?.tile; if (I && !I.go) { I.from.yaw += dt * .02; v.yaw = I.from.yaw; return; }
-    if (I) { I.t += dt / 2.6; const u = Math.min(1, I.t), e = 1 - (1 - u ** 1.35) ** 3, k = 1 - Math.exp(-dt * 5); for (const q in I.to) I.to[q] += (g[q] - I.to[q]) * k; for (const q of ['x', 'z', 'yaw', 'pitch']) v[q] = I.from[q] + (I.to[q] - I.from[q]) * e; v.dist = I.from.dist * (I.to.dist / I.from.dist) ** e; if (u === 1) { this.intro = null; this.stream(this.load, this.ahead); } }
-    if (!this.city) this.city = !I || I.t * 2.6 > 1.5 || I.t * 2.6 > .4 && !!this.tiles.get(Math.floor(U.uMid.value.x / T) + '_' + Math.floor(U.uMid.value.y / T))?.b?.length; if (this.city && (U.uOpen.value += dt * (this.rush || 1)) > 4.2) U.uOpen.value = 1e6;
+  /** Opening the site. The camera waits above the fog on the Golden Gate Bridge until dive(), then flies between its towers and climbs round the city while the fog lifts. */
+  open() { this.flight = { t: 0, near: 0, clear: 0 }; }
+  dive() { if (this.flight) this.flight.go = true; }
+  /** Someone touched the map: get there quickly. */
+  skip() { if (this.flight) this.flight.go = this.flight.fast = true; }
+  /** Moves the camera along that flight. It ends exactly where the map would have put it, even if that has moved on the way. */
+  soar(dt) {
+    const F = this.flight, cam = this.cam, to = cam.position.clone(), g = GATE, v = this.view; if (F.go) F.t += dt * (F.fast ? 5 : 1); else F.near = Math.min(250, F.near + dt * 40); const t = F.t; if (t >= CROSS + CLIMB) { this.flight = null; U.uBank.value = 0; return; }
+    if (t < CROSS) { const d = glideTo(F.near - g.run, 500 * CROSS, 0, g.v * CROSS, t / CROSS); cam.position.set(g.x + g.dx * d, 98, g.z + g.dz * d); }
+    else { const u = (t - CROSS) / CLIMB, k = g.v * CLIMB; cam.position.set(glideTo(g.x, g.dx * k, to.x, 0, u), glideTo(98, 0, to.y, 0, u), glideTo(g.z, g.dz * k, to.z, 0, u)); }
+    const e = ease(CROSS * .8, CROSS + CLIMB, t), y = lerp1(cam.position.y, v.y, e); cam.lookAt(lerp1(g.x + g.dx * 4000, v.x, e), Math.min(y, 98), lerp1(g.z + g.dz * 4000, v.z, e)); cam.rotateZ(.24 * Math.sin(Math.PI * ease(CROSS * .8, CROSS + CLIMB, t)));
+    cam.near = lerp1(3, cam.near, ease(CROSS + 1, CROSS + CLIMB, t)); F.clear = ease(CROSS, CROSS + 1.5, t); U.uBank.value = 3.6 * (1 - ease(CROSS + .3, CROSS + CLIMB - .2, t));
   }
   frame(dt, t) {
     this.queue.shift()?.(); this.queue.shift()?.();       // two new pieces of the map a frame, so nothing stutters
@@ -268,14 +273,14 @@ export class World {
     this.glide = Math.max(0, (this.glide || 0) - dt); const v = this.view, g = this.goal, k = this.snapCam ? 1 : 1 - Math.exp(-dt * (7 - 4.6 * Math.min(1, this.glide / 1.2))); this.snapCam = false;
     if (this.sweep) { const s = this.sweep; s.t += dt; const q = Math.min(1, s.t / 1.5); this.run.value = q < 1 ? s.len * q * q * (3 - 2 * q) : 1e9; if (q === 1) this.sweep = null; }
     if (this.wave?.visible) { const u = this.wave.material.uniforms; u.uT.value += dt / 1.5; u.uR.value = Math.max(60, v.dist * .3); if (u.uT.value >= 1.1) this.wave.visible = false; }
-    if (this.opening) this.descend(dt); const still = this.intro ? 0 : 1; let dy = (g.yaw - v.yaw) * still; if (Math.abs(dy) > Math.PI) v.yaw += Math.round(dy / (2 * Math.PI)) * 2 * Math.PI; 
-    if (still) { for (const q of ['yaw', 'pitch']) v[q] += (g[q] - v[q]) * k; const was = v.dist; v.dist *= (g.dist / v.dist) ** k;
-    const pull = (1 - k) * (this.glide ? Math.min(1, v.dist / was) : 1); v.x = g.x + (v.x - g.x) * pull; v.z = g.z + (v.z - g.z) * pull; }   // on a glide the place you're heading for never slides off screen while zooming in
+    let dy = g.yaw - v.yaw; if (Math.abs(dy) > Math.PI) v.yaw += Math.round(dy / (2 * Math.PI)) * 2 * Math.PI; 
+    for (const q of ['yaw', 'pitch']) v[q] += (g[q] - v[q]) * k; const was = v.dist; v.dist *= (g.dist / v.dist) ** k;
+    const pull = (1 - k) * (this.glide ? Math.min(1, v.dist / was) : 1); v.x = g.x + (v.x - g.x) * pull; v.z = g.z + (v.z - g.z) * pull;   // on a glide the place you're heading for never slides off screen while zooming in
     const y = this.height(v.x, v.z); v.y += (y - v.y) * (Math.abs(y - v.y) > 400 ? 1 : k);
     const c = Math.cos(v.pitch), cam = this.cam; cam.position.set(v.x + Math.sin(v.yaw) * c * v.dist, v.y + Math.sin(v.pitch) * v.dist, v.z + Math.cos(v.yaw) * c * v.dist);
     const low = this.height(cam.position.x, cam.position.z) + 12; if (cam.position.y < low) cam.position.y = low; cam.lookAt(v.x, v.y, v.z);
-    cam.near = Math.max(2, v.dist * .12); cam.far = v.dist * 14 + 30000; U.uCut.value = this.cut ? v.dist * .3 : 0; U.uAt.value.set(v.x, v.y + 3, v.z); cam.setViewOffset(this.w, this.h, this.ox || 0, this.oy || 0, this.w, this.h); cam.updateMatrixWorld(); this.vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    U.uCam.value.copy(cam.position); U.uFog.value = 1 / (v.dist * 3.4 + 9000); U.uTime.value = t % 1000;
+    cam.near = Math.max(2, v.dist * .12); cam.far = v.dist * 14 + 30000; U.uCut.value = this.cut ? v.dist * .3 : 0; U.uAt.value.set(v.x, v.y + 3, v.z); if (this.flight) this.soar(dt); if (this.lanes) this.lanes.visible = !!this.flight; cam.setViewOffset(this.w, this.h, this.ox || 0, this.oy || 0, this.w, this.h); cam.updateMatrixWorld(); this.vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    U.uCam.value.copy(cam.position); U.uFog.value = 1 / (v.dist * 3.4 + 9000); if (this.flight) U.uFog.value = (1 / 5200) ** (1 - this.flight.clear) * U.uFog.value ** this.flight.clear; U.uTime.value = t % 1000;
     U.uW.value = Math.max(3, v.dist * (this.w < 700 ? .0036 : .0026)); const G = this.gw = this.grow, q = Math.max(0, Math.min(1, (G - 2.6) / 5)), near = this.close = this.rails ? 1 - q * q * (3 - 2 * q) : 0;
     U.uG.value = G; U.uUp.value = G * (1 - .12 * Math.min(1, (G - 1) / 3)); U.uNear.value = near; U.uPx.value = v.dist * 2 * Math.tan(cam.fov * Math.PI / 360) / this.h; this.apart = .57 + .33 * near;
     U.uLW.value = Math.max(4, U.uW.value * 1.12) * (1 - near); if (this.rails) this.rails.frame(v.x, v.z, near, G, this.apart); U.uSide.value = near * G * this.apart; if (this.wideW) this.wideW.value = lerp1(U.uW.value * 2.5, G * 4.9, near); if (this.hiW) this.hiW.value = lerp1(U.uW.value * 1.5, G * 3.7, near);

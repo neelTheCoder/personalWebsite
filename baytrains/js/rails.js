@@ -1,8 +1,8 @@
 // The railway up close: one bed for every stretch of line, with a track for each direction, sleepers, rails,
 // platforms and overhead wire. Lines that share a stretch share its tracks, and show as coloured edges beside it.
-import * as THREE from '../vendor/three.js?v=c5b4155c72';
-import { along } from './sim.js?v=c5b4155c72';
-import { EX } from './tiles.js?v=c5b4155c72';
+import * as THREE from '../vendor/three.js?v=40a96d18af';
+import { along } from './sim.js?v=40a96d18af';
+import { EX } from './tiles.js?v=40a96d18af';
 
 // How close two timetable shapes must run to be the same track, and the car width, train length and look of each kind.
 const KIND = {
