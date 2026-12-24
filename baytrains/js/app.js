@@ -1,17 +1,17 @@
-import * as THREE from '../vendor/three.js?v=f291df4d5d';
-import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=f291df4d5d';
-import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=f291df4d5d';
-import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=f291df4d5d';
-import { World, EX, cap } from './world.js?v=f291df4d5d';
-import { place, queue } from './rails.js?v=f291df4d5d';
-import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=f291df4d5d';
-import { KINDS } from './reports.js?v=f291df4d5d';
-import { stepFree, outages, liftWords, rules } from './access.js?v=f291df4d5d';
-import { nav } from './nav.js?v=f291df4d5d';
-import { choose as aim } from './hit.js?v=f291df4d5d';
-import { Streets } from './walk.js?v=f291df4d5d';
-import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=f291df4d5d';
-import { PLACES, CITIES, HOODS } from './places.js?v=f291df4d5d';
+import * as THREE from '../vendor/three.js?v=f3c5ca02af';
+import { lineId, linesOf, nextAt, every, everyWords } from './lines.js?v=f3c5ca02af';
+import { pacific, addDays, weekday, decode, buildDay, along, snap } from './sim.js?v=f3c5ca02af';
+import { Graph, plan, lastTrip, fare, scan, connections, walkTime, WALK, DETOUR } from './plan.js?v=f3c5ca02af';
+import { World, EX, cap } from './world.js?v=f3c5ca02af';
+import { place, queue } from './rails.js?v=f3c5ca02af';
+import { heading, kindOfAlert, alertText, behind, gaps, gapWords, summary } from './status.js?v=f3c5ca02af';
+import { KINDS } from './reports.js?v=f3c5ca02af';
+import { stepFree, outages, liftWords, rules } from './access.js?v=f3c5ca02af';
+import { nav } from './nav.js?v=f3c5ca02af';
+import { choose as aim } from './hit.js?v=f3c5ca02af';
+import { Streets } from './walk.js?v=f3c5ca02af';
+import { changesOf, leaveAt, stage, due, calendar } from './trip.js?v=f3c5ca02af';
+import { PLACES, CITIES, HOODS } from './places.js?v=f3c5ca02af';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('baytrains.' + k) ?? localStorage.getItem('fogline.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('baytrains.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -529,18 +529,26 @@ const hopOf = q => { const h = S.hop; if (!h || !q.t) return -1; const s = (perf
 // ---------- each frame
 let ctl = null, seen = { x: 0, z: 0, dist: 1, yaw: 0 }, prev = performance.now(), slow = 0, fpsAvg = 16, resize = false;
 function frame(now) {
-  if (resize) { resize = false; size(); }
+  requestAnimationFrame(frame);                                                                  // asked for first, so one bad frame can never stop the map
+  if (resize || world.w !== innerWidth || world.h !== innerHeight) { resize = false; size(); }
   const dt = Math.max(0, Math.min(.1, (now - prev) / 1000)); prev = now; fpsAvg += (dt * 1000 - fpsAvg) * .04; if (S.live) setClock(Date.now()); else if (S.rate) setClock(S.epoch + dt * 1000 * S.rate); if (S.t > 97000) setClock(S.epoch);
   keys(dt); world.light(S.ymd, S.t % 86400); S.night = world.night; const m = S.night > .5 ? 'night' : 'day'; if (document.documentElement.dataset.mode !== m) { document.documentElement.dataset.mode = m; marks(); }
   if (S.track) { const p = S.view.k === 'train' && S.view.key === S.track.key && !S.follow && S.track.at(S.t, {}); if (!p) S.track = null; else { const o = place(S.track.pat.shape, p.d + S.track.off, {}); world.goal.x = o.x; world.goal.z = o.z; } }
   if (S.follow) { const p = S.follow.at(S.t, {}); if (p) { const o = place(S.follow.pat.shape, p.d + S.follow.off - (S.follow.push || 0) + (S.follow.route.a === 'Muni' ? 1 : 46), {}); world.goal.x = o.x; world.goal.z = o.z; const a = Math.atan2(o.dx, o.dz); if (S.head != null) world.goal.yaw += Math.atan2(Math.sin(a - S.head), Math.cos(a - S.head)); S.head = a; if (S.rate <= 1) world.view.x += (o.x - world.view.x) * .25, world.view.z += (o.z - world.view.z) * .25;} }
-  const ox = phone() ? 0 : -190, oy = phone() ? Math.min(sh, innerHeight * .6) / 2 : 0, kk = 1 - Math.exp(-dt * 6); world.cut = !!S.follow; world.bold = S.sys === 'Caltrain' && !wide(); world.slim = S.view.k === 'line' || world.view.dist > 42000; world.ox = (world.ox ?? ox) + (ox - (world.ox ?? ox)) * kk; world.oy = (world.oy ?? oy) + (oy - (world.oy ?? oy)) * kk; world.frame(dt, now / 1000); world.begin(); const o = {}; if (net) S.cars = [];
+  const ox = phone() ? 0 : -190, oy = phone() ? Math.min(sh, innerHeight * .6) / 2 : 0, kk = 1 - Math.exp(-dt * 6); world.cut = !!S.follow; world.bold = S.sys === 'Caltrain' && !wide(); world.slim = S.view.k === 'line' || world.view.dist > 42000; world.ox = (world.ox ?? ox) + (ox - (world.ox ?? ox)) * kk; world.oy = (world.oy ?? oy) + (oy - (world.oy ?? oy)) * kk; world.frame(dt, now / 1000); if (!net) return void world.render();     // the land and the opening play while the timetable is on its way
+  world.begin(); const o = {}; S.cars = [];
   const run = L => { for (const t of L) { if (t.start > S.t + 45) { if (t.t0 > S.t + 1800) break; continue; } if (S.trip ? !S.trip.has(t.key) : !visible(t.route)) continue; const p = t.at(S.t, o); if (!p) continue; if (t.off) { t.off *= Math.exp(-dt * 1.2); if (Math.abs(t.off) < 1) t.off = 0; } (t.route.m === 'bus' ? road : rail).push({ t, r: t.route, s: t.pat.shape, d: p.d + t.off, l: laneOf(t) }); } }, road = [], rail = [];
-  if (net) { if (S.on.bus || S.trip) run(S.bday); run(S.day); } if (net && S.live && S.feed?.loose) for (const f of S.feed.loose) if (visible(f.r)) (f.r.m === 'bus' ? road : rail).push(Object.assign(f, { l: 0, d: f.d0 ??= f.d }));
+  if (S.on.bus || S.trip) run(S.bday); run(S.day); if (S.live && S.feed?.loose) for (const f of S.feed.loose) if (visible(f.r)) (f.r.m === 'bus' ? road : rail).push(Object.assign(f, { l: 0, d: f.d0 ??= f.d }));
   queue(rail, S.rate > 1 ? 1 : dt); for (const L of [road, rail]) for (const q of L) { const p = world.train(q.s, q.d, q.l, q.r, colOf(q.r), S.follow && S.follow === q.t, hopOf(q)); if (q.t) S.cars.push({ t: q.t, x: p.px, y: p.py, z: p.pz, b: p.b, n: p.n, r: p.r }); }
-  world.end(); world.render(); const G = world.goal; if (Math.abs(G.x - seen.x) + Math.abs(G.z - seen.z) > G.dist * .06 || Math.abs(G.dist / seen.dist - 1) > .1 || Math.abs(G.yaw - seen.yaw) > .15) { seen = { ...G }; world.stream(tile, ahead); } if (net) { overlay(); tick(); } $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - restYaw), Math.cos(world.goal.yaw - restYaw))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; const c = $('ctl').getBoundingClientRect(); ctl = [c.left - 4, c.top - 4, c.right + 4, c.bottom + 4]; if (net && ['home', 'line', 'station', 'train', 'alerts', 'night', 'plan'].includes(S.view.k) && $('hits').hidden) { const v = S.view; if (v.k === 'plan' && S.live && v.at == null && !v.by && !v.mine && !v.sel && v.res?.options[0] && S.t > v.solved + 5 && !mine(v.res.options[0]) && (S.t > Math.max(v.res.options[0].depart + 30, v.solved + 20) || v.res.options.some(j => changesOf(j).some(c => c.k === 'miss')))) { v.solved = S.t; solve(true); } else paint(); } world.stream(tile, ahead); if (!S.sharp && !world.flight && (world.settled || world.view.dist > 12000)) sharpen(); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
-  requestAnimationFrame(frame);
+  world.end(); world.render(); const G = world.goal; if (Math.abs(G.x - seen.x) + Math.abs(G.z - seen.z) > G.dist * .06 || Math.abs(G.dist / seen.dist - 1) > .1 || Math.abs(G.yaw - seen.yaw) > .15) { seen = { ...G }; world.stream(tile, ahead); } overlay(); tick(); $('north').hidden = Math.abs(Math.atan2(Math.sin(world.goal.yaw - restYaw), Math.cos(world.goal.yaw - restYaw))) < .12 || Math.abs(Math.sin(world.goal.yaw / 2)) < .03; if (now - slow > 700) { slow = now; if (world.r.getContext().isContextLost()) revive(); const c = $('ctl').getBoundingClientRect(); ctl = [c.left - 4, c.top - 4, c.right + 4, c.bottom + 4]; if (['home', 'line', 'station', 'train', 'alerts', 'night', 'plan'].includes(S.view.k) && $('hits').hidden) { const v = S.view; if (v.k === 'plan' && S.live && v.at == null && !v.by && !v.mine && !v.sel && v.res?.options[0] && S.t > v.solved + 5 && !mine(v.res.options[0]) && (S.t > Math.max(v.res.options[0].depart + 30, v.solved + 20) || v.res.options.some(j => changesOf(j).some(c => c.k === 'miss')))) { v.solved = S.t; solve(true); } else paint(); } world.stream(tile, ahead); if (!S.sharp && !world.flight && (world.settled || world.view.dist > 12000)) sharpen(); if (fpsAvg > 40 && world.maxPR > 1 && now > 9000) { world.maxPR = Math.max(1, world.maxPR - .25); resize = true; fpsAvg = 20; } }
 }
+/** A phone takes the graphics memory back from pages it thinks it can do without, and the map goes blank. Start again where the person was, but not over and over. */
+let reviving = false;
+function revive() {
+  if (reviving) return; if (document.hidden) return void document.addEventListener('visibilitychange', revive, { once: true }); reviving = true;
+  try { const last = JSON.parse(sessionStorage.getItem('baytrains.back') || '{}').at || 0; if (Date.now() - last < 20000) return toast('The map stopped. Reload the page to bring it back.'); sessionStorage.setItem('baytrains.back', JSON.stringify({ at: Date.now(), sys: S.sys, goal: world.goal })); location.reload(); } catch { toast('The map stopped. Reload the page to bring it back.'); }
+}
+$('map').addEventListener('webglcontextlost', revive);
 function size() { const w = innerWidth, h = innerHeight; world.r.setPixelRatio(Math.min(devicePixelRatio, world.maxPR)); world.size(w, h); S.pr = Math.min(2, devicePixelRatio); ink.width = w * S.pr; ink.height = h * S.pr; } addEventListener('resize', () => { resize = true; if (!phone()) document.body.style.removeProperty('--sheet'); else if ($('hits').hidden) rest(); });
 
 // ---------- pointer, touch and keys
@@ -638,15 +646,19 @@ function ahead(k) { if (navigator.connection?.saveData) return; for (const kind 
 function sharpen() { S.sharp = true; const { x0, z0, nx, nz, cell } = world.G; file('data/region1.json').then(buf => work({ kind: 'region', buf, x0, z0, nx, nz, size: cell })).then(r => world.ground(r)).catch(() => setTimeout(() => { S.sharp = false; }, 20000)); }
 (async () => {
   try {
-    const show = !calm && !location.hash.startsWith('#/'); if (show) world.open(); else $('ink').classList.remove('off');
+    let back = null; try { back = JSON.parse(sessionStorage.getItem('baytrains.back')); if (!(Date.now() - back?.at < 15000)) back = null; } catch { /* no memory of an earlier page */ }
+    const show = !calm && !back && !location.hash.startsWith('#/'); if (show) world.open(); else $('ink').classList.remove('off');
     size(); setClock(Date.now()); const up = region.then(r => { world.ground(r); $('map').classList.add('on'); prev = performance.now(); requestAnimationFrame(frame); });   // the land shows first, trains join when their timetable is in
+    let begun = false; const begin = () => { if (begun) return; begun = true; $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 700); world.warm(); world.dive(); setTimeout(() => $('ink').classList.remove('off'), 1950); setTimeout(() => $('cars').classList.remove('in'), 1900); };
+    up.then(() => setTimeout(begin, 700)).catch(() => {});                                         // on a slow connection the opening doesn't wait for the timetable
     net = decode(await netFile); graph = new Graph([net], streets); world.addTracks(net); world.addFleet(1600);
     const IMP = { Embarcadero: 0, 'Downtown Berkeley': 0, Millbrae: 0, MacArthur: 0, 'San Jose Diridon': 0, 'San Francisco': 0, 'Daly City': 0, Richmond: 0, Antioch: 0 };
     S.rank = net.stations.map((s, i) => { const R = routesAt(net, i), metro = s.a !== 'Muni' || (s.n.length < 16 && !/&|\//.test(s.n)) || (/Chinatown|Union Sq|Yerba|UCSF/.test(s.n) && R.some(r => r.m === 'tram')), pr = s.a !== 'Muni' ? (s.n in IMP ? 0 : 1) : metro ? 2 : 3; return { ...s, i, pr, lbl: nice(s).replace(' International Airport', ' Airport'), max: [2e5, 60000, 7500, R.every(r => r.m === 'cable' || r.id === 'MF') ? 1800 : 3200][pr], lab: [2e5, 26000, 4600, R.every(r => r.m === 'cable' || r.id === 'MF') ? 1100 : 1900][pr] }; }).sort((a, b) => a.pr - b.pr);
     for (const s of S.rank) s.dup = s.a !== 'BART' && S.rank.some(q => q.a === 'BART' && Math.hypot(q.x - s.x, q.z - s.z) < 260 && q.n.split(' ')[0] === s.n.split(' ')[0]);
+    if (back) { setSys(back.sys); Object.assign(world.goal, back.goal); Object.assign(world.view, back.goal); }
     loadDay(); chrome(); marks(); paint(true); if (S.on.bus) needBuses(); if (!asked() && canLocate) navigator.permissions?.query({ name: 'geolocation' }).then(q => q.state === 'granted' && locate(null, true)).catch(() => {});
-    if (location.hash.startsWith('#/')) openLink(location.hash); steps_.start(); resumeGo().catch(() => {}); if (document.activeElement === $('q')) search($('q').value); poll(); await up; $('load').classList.add('off'); setTimeout(() => $('load').remove(), 700); world.warm(); world.dive(); setTimeout(() => $('ink').classList.remove('off'), 1950); setTimeout(() => $('cars').classList.remove('in'), 1900); setTimeout(() => world.addRails(net).then(marks), show ? 2900 : 400);   // the opening plays while the city loads, and the heavier track is built after it
-  } catch (e) { console.error(e); $('load').classList.add('bad'); $('loadmsg').textContent = 'The map data did not load. Check your connection and reload.'; }
+    if (location.hash.startsWith('#/')) openLink(location.hash); steps_.start(); resumeGo().catch(() => {}); if (document.activeElement === $('q')) search($('q').value); poll(); await up; begin(); const rails = () => world.flight ? setTimeout(rails, 250) : world.addRails(net).then(marks); setTimeout(rails, 400);   // the opening plays while the city loads, and the heavier track is built after it
+  } catch (e) { console.error(e); const m = 'The map data did not load. Check your connection and reload.'; if ($('load')) { $('load').className = 'bad'; $('loadmsg').textContent = m; } else toast(m); }
 })();
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.install = e; });
 if (location.hash === '#debug') window.F = { S, world, ACT, setClock, epochOf, openStation, openTrain, choose, search, go, home, solve, get net() { return net; }, reach, fly };

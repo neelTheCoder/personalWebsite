@@ -1,8 +1,8 @@
 // The 3D scene: terrain, buildings, tracks and trains.
-import * as THREE from '../vendor/three.js?v=f291df4d5d';
-import { Fleet, stock } from './fleet.js?v=f291df4d5d';
-import { Rails, place, half } from './rails.js?v=f291df4d5d';
-import { EX, lerp } from './tiles.js?v=f291df4d5d';
+import * as THREE from '../vendor/three.js?v=f3c5ca02af';
+import { Fleet, stock } from './fleet.js?v=f3c5ca02af';
+import { Rails, place, half } from './rails.js?v=f3c5ca02af';
+import { EX, lerp } from './tiles.js?v=f3c5ca02af';
 export { EX };
 
 const V3 = THREE.Vector3, C = h => new THREE.Color(h);
@@ -85,7 +85,7 @@ export class World {
     this.view = small ? { x: 820, z: -1400, y: 0, dist: 4300, yaw: -.42, pitch: .74 } : { x: 100, z: -1300, y: 0, dist: 4700, yaw: -.42, pitch: .74 }; this.goal = { ...this.view }; this.tiles = new Map(); this.queue = []; this.run = { value: 1e9 }; this.tracks = [];
     this.tmp = {}; this.m = new THREE.Matrix4(); this.lut = document.createElement('canvas');
   }
-  size(w, h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 50 : 38; this.cam.updateProjectionMatrix(); }
+  size(w, h) { this.w = w; this.h = h; w ||= 1; h ||= 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 50 : 38; this.cam.updateProjectionMatrix(); }
 
   /** The whole region. The first call takes a light version; a second one sharpens it in place. */
   ground({ G, h, g, mask }) {
@@ -287,7 +287,7 @@ export class World {
   }
   /** Prepare the building shader ahead of time, so the first tile doesn't make the map stutter. */
   warm() { const s = new THREE.Scene(), g = new THREE.BufferGeometry(); g.setAttribute('aB', new THREE.BufferAttribute(new Int16Array(12), 4)); g.setIndex([0, 1, 2]); g.boundingSphere = new THREE.Sphere(new V3(), 1); s.add(new THREE.Mesh(g, buildingMat({ value: 1 }, 0, 0))); this.r.compileAsync(s, this.cam).catch(() => {}); }
-  render() { const r = this.r; r.autoClear = true; r.render(this.scene, this.cam); r.autoClear = false; r.clearDepth(); r.render(this.rail, this.cam); }
+  render() { const r = this.r; r.autoClear = true; r.render(this.scene, this.cam); if (!this.rail) return; r.autoClear = false; r.clearDepth(); r.render(this.rail, this.cam); }
   /** World point to CSS pixels; null when behind the camera. */
   project(x, y, z, o) { const e = this.vp.elements, w = e[3] * x + e[7] * y + e[11] * z + e[15]; if (w <= 0) return null; o.x = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / w * .5 + .5) * this.w; o.y = (.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w * .5) * this.h; o.w = w; return o; }
   /** Ground point under a pixel. */
