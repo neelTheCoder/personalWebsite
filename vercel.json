@@ -19,18 +19,6 @@
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]
-    },
-    {
-      "source": "/fogline/(js|vendor|data)/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-      ]
-    },
-    {
-      "source": "/fogline/(app.css|icon.svg|icon-32.png|icon-180.png)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-      ]
     }
   ],
   "rewrites": [
@@ -38,18 +26,11 @@
     { "source": "/quotes",    "destination": "/quotes.html" },
     { "source": "/taste",     "destination": "/taste.html" },
     { "source": "/bits",      "destination": "/bits.html" },
-    { "source": "/writing",   "destination": "/writing.html" },
-    { "source": "/fogline/api/live",     "destination": "/api/fogline-live" },
-    { "source": "/fogline/api/feed/:id", "destination": "/api/fogline-feed?id=:id" }
+    { "source": "/writing",   "destination": "/writing.html" }
   ],
   "redirects": [
-    { "source": "/scholar",   "destination": "https://scholar.google.com/citations?user=HmP7D2EAAAAJ&hl=en&oi=sra", "permanent": false }
-  ],
-  "functions": {
-    "api/fogline-live.mjs": {
-      "includeFiles": "{fogline/data/network.json,fogline/data/buses.json,api/_fogline/ids.json}",
-      "maxDuration": 60
-    },
-    "api/fogline-feed.mjs": { "maxDuration": 60 }
-  }
+    { "source": "/scholar",   "destination": "https://scholar.google.com/citations?user=HmP7D2EAAAAJ&hl=en&oi=sra", "permanent": false },
+    { "source": "/(fogline|baytrains)",         "destination": "https://baytrains.com", "permanent": false },
+    { "source": "/(fogline|baytrains)/:path*",  "destination": "https://baytrains.com", "permanent": false }
+  ]
 }
