@@ -68,3 +68,5 @@ export function about(p) {
 }
 /** How a plane is moving, in a word. */
 export const doing = (p, line) => p[5] <= 0 ? 'On the runway' : p[8] > 350 ? line && p[5] < 1800 ? 'Taking off' : 'Climbing' : p[8] < -350 ? line && p[5] < 1800 ? 'Landing' : 'Descending' : 'Level';
+/** The route list goes by callsign and is sometimes out of date. A plane that is landing here isn't leaving here, so that route must be wrong. */
+export const wrongWay = (p, r) => { const here = c => c === 'SFO' || c === 'OAK' || c === 'SJC'; return !!r && p[5] > 0 && p[5] < 6000 && here(r[0]) !== here(r[2]) && (here(r[0]) ? p[8] < -350 : p[8] > 350); };
