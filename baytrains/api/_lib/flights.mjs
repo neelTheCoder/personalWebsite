@@ -7,7 +7,8 @@ export function trim(d, now = Date.now()) {
   const at = d.now > 1e12 ? d.now : d.now > 1e9 ? d.now * 1000 : now, L = [];
   for (const a of d.ac || []) {
     const age = a.seen_pos ?? a.seen ?? 0, low = a.alt_baro === 'ground'; if (!(Number.isFinite(a.lat) && Number.isFinite(a.lon)) || age > 60 || /^C/.test(a.category || '') || low && !(a.gs > 45)) continue;
-    const ft = low ? 0 : a.alt_baro ?? a.alt_geom; if (!Number.isFinite(ft)) continue;
+    // Below 18,000 feet a plane's pressure height is off by the day's weather, so its satellite height is used, with 105 feet for the difference between the two sea levels here.
+    const ft = low ? 0 : Number.isFinite(a.alt_geom) && !(a.alt_baro > 18000) ? Math.max(0, a.alt_geom + 105) : a.alt_baro; if (!Number.isFinite(ft)) continue;
     L.push([String(a.hex), (a.flight || '').trim(), a.t || '', +a.lat.toFixed(5), +a.lon.toFixed(5), Math.round(ft), Math.round(a.gs || 0), Math.round(a.track ?? a.true_heading ?? 0), Math.round(a.baro_rate ?? a.geom_rate ?? 0), Math.round(at - age * 1000), a.r || '', a.category || '']);
   }
   return { at, planes: L };
@@ -25,20 +26,21 @@ export function leg(r, lat, lon, heading) {
   return best;
 }
 const FLIGHT = /^[A-Z]{3}\d/;                                                                 // an airline's callsign, and not a plane's own registration
-/** Where the planes are going. `known` keeps the answers by callsign, so each flight is looked up once. */
-export async function addRoutes(d, known, get = fetch, now = Date.now()) {
+/** Where the planes are going. `book` is the server's own list of flights (data from tools/build_routes.py); a flight that isn't in it is asked for once, and `known` keeps the answers by callsign. */
+export async function addRoutes(d, known, get = fetch, now = Date.now(), book = null) {
   for (const [k, v] of known) if (now - v.at > 6 * 36e5) known.delete(k);
+  if (book) for (const p of d.planes) if (!known.has(p[1]) && book.r[p[1]]) { const r = leg({ _airports: book.r[p[1]].split('-').map(k => { const [iata, location, lat, lon] = book.a[k]; return { iata, location, lat, lon }; }) }, p[3], p[4], p[7]); if (r) known.set(p[1], { at: now, r }); }
   const ask = d.planes.filter(p => FLIGHT.test(p[1]) && !known.has(p[1])).slice(0, 100);
   if (ask.length) try {
     const r = await get(`${API}/api/0/routeset`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ planes: ask.map(p => ({ callsign: p[1], lat: p[3], lng: p[4] })) }), signal: AbortSignal.timeout(6000) });
-    if (r.ok) { const by = new Map((await r.json()).map(q => [q.callsign, q])); for (const p of ask) known.set(p[1], { at: now, r: leg(by.get(p[1]), p[3], p[4], p[7]) }); }
-  } catch { /* the planes still show, without where they're going */ }
+    if (r.ok) { const by = new Map((await r.json()).map(q => [q.callsign, q])); for (const p of ask) known.set(p[1], { at: now, r: leg(by.get(p[1]), p[3], p[4], p[7]) }); } else d.note = `routes: ${r.status}`;
+  } catch (e) { d.note = `routes: ${e.message}`; /* the planes still show, without where they're going */ }
   d.routes = Object.fromEntries(d.planes.map(p => [p[1], known.get(p[1])?.r]).filter(q => q[1])); return d;
 }
 /** One fresh answer from the source. A refusal says how long to wait, in seconds. */
-export async function planes(known, get = fetch) {
+export async function planes(known, get = fetch, book = null) {
   const r = await get(FEED, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); if (!r.ok) throw Object.assign(new Error(`adsb.lol answered ${r.status}`), { wait: Math.min(600, +r.headers.get('retry-after') || 60) });
-  return addRoutes(trim(await r.json()), known, get);
+  return addRoutes(trim(await r.json()), known, get, Date.now(), book);
 }
 
 // ---------- names. Airlines by the three letters of their callsigns: [name, the two letters on a ticket, the colour of the tail]

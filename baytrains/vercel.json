@@ -39,6 +39,7 @@
       "maxDuration": 10
     },
     "api/planes.mjs": {
+      "includeFiles": "api/_lib/routes.json",
       "maxDuration": 20
     }
   }
