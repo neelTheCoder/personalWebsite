@@ -37,6 +37,9 @@
     },
     "api/report.mjs": {
       "maxDuration": 10
+    },
+    "api/planes.mjs": {
+      "maxDuration": 20
     }
   }
 }

@@ -2,7 +2,7 @@
 @font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(vendor/fonts/barlow-500.woff2) format('woff2')}
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(vendor/fonts/barlow-600.woff2) format('woff2')}
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(vendor/fonts/barlow-condensed-700.woff2) format('woff2')}
-:root{--sky:#c9dcdd;--bg:#fff;--ink:#13242c;--mute:#5d6d75;--line:#e8ecec;--soft:#f2f5f4;--good:#1c7f50;--warn:#a65b00;--bad:#c42a24;--go:#d63f1f;--goink:#fff;--shade:0 1px 2px #10202826,0 8px 28px #1020281f;--safe:env(safe-area-inset-bottom,0px)}
+:root{--sea:#5ba7ad;--sky:#c9dcdd;--bg:#fff;--ink:#13242c;--mute:#5d6d75;--line:#e8ecec;--soft:#f2f5f4;--good:#1c7f50;--warn:#a65b00;--bad:#c42a24;--go:#d63f1f;--goink:#fff;--shade:0 1px 2px #10202826,0 8px 28px #1020281f;--safe:env(safe-area-inset-bottom,0px)}
 [data-mode=night]{--sky:#1a2933;--bg:#13222b;--ink:#eef4f3;--mute:#a3b4ba;--line:#24363f;--soft:#1d303a;--good:#63cf9b;--warn:#ffb65c;--bad:#ff8d86;--go:#ff6a45;--goink:#1b0d08;--shade:0 1px 2px #0006,0 10px 30px #0007}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -24,12 +24,16 @@ svg{display:block}
 #panel{position:fixed;top:16px;left:16px;width:372px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:var(--bg);border-radius:18px;box-shadow:var(--shade);z-index:5;overflow:hidden}
 #grab{display:none}
 #scroll{overflow:auto;overscroll-behavior:contain;padding:0 18px 16px;scrollbar-width:thin}
-#panel.trip #cars{order:-1}#panel.trip #grab{order:-2}#cars{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px 10px 11px;flex:none;overflow:hidden}
-#cars::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:8px;background:linear-gradient(var(--mute),var(--mute)) 0 0/100% 2px no-repeat,repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 18px) 0 4px/100% 4px no-repeat}
+#panel.trip #cars{order:-1}#panel.trip #grab{order:-2}#cars{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:15px 4px;padding:8px 10px 11px;flex:none;overflow:hidden}#cars button{grid-column:span 2}#cars button:nth-of-type(n+4){grid-column:span 3}
+/* what each one travels on: track, water, or a runway */
+.way{position:absolute;z-index:-1;left:-3px;right:-3px;bottom:-8px;height:8px;background:linear-gradient(var(--mute),var(--mute)) 0 0/100% 2px no-repeat,repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 18px) 0 4px/100% 4px no-repeat}
+.way.sea{background:radial-gradient(circle at 7px -3px,transparent 5.4px,var(--sea) 6px 7.3px,transparent 8px) 0 0/14px 8px repeat-x}.way.strip{background:repeating-linear-gradient(90deg,var(--bg) 0 9px,transparent 9px 18px) 0 3px/100% 2px no-repeat,var(--mute)}
+#cars button:nth-of-type(1) .way,#cars button:nth-of-type(4) .way{left:-12px}#cars button:nth-of-type(3) .way,#cars button:nth-of-type(5) .way{right:-12px}
+.go .way.sea,#cars .roll .way.sea,#cars.in .way.sea{animation:tide 1.2s linear infinite}@keyframes tide{to{background-position-x:-14px}}
 /* The chosen train is painted, lit and standing at a coloured platform; the other two are bare outlines with coloured names. */
-[data-do="sys:BART"]{--c:#0f7dbd;--n:#0b6599}[data-do="sys:Caltrain"]{--c:#c8102e;--n:#b30e29}[data-do="sys:Muni"]{--c:#c2481c;--n:#a83c14}
-[data-mode=night] [data-do="sys:BART"]{--n:#6cc0f0}[data-mode=night] [data-do="sys:Caltrain"]{--n:#ff8f9d}[data-mode=night] [data-do="sys:Muni"]{--n:#ffa06f}
-#cars button{position:relative;z-index:1;border-radius:12px;padding:6px 5px 0}#cars svg{width:100%;height:auto;overflow:visible}
+[data-do="sys:BART"]{--c:#0f7dbd;--n:#0b6599}[data-do="sys:Caltrain"]{--c:#c8102e;--n:#b30e29}[data-do="sys:Muni"]{--c:#c2481c;--n:#a83c14}[data-do="sys:Ferries"]{--c:#087f86;--n:#08696f}[data-do="sys:Planes"]{--c:#5b51b5;--n:#4e459f}
+[data-mode=night] [data-do="sys:BART"]{--n:#6cc0f0}[data-mode=night] [data-do="sys:Caltrain"]{--n:#ff8f9d}[data-mode=night] [data-do="sys:Muni"]{--n:#ffa06f}[data-mode=night] [data-do="sys:Ferries"]{--n:#5fd3d6}[data-mode=night] [data-do="sys:Planes"]{--n:#b6adff}
+#cars button{position:relative;z-index:1;border-radius:12px;padding:6px 5px 0}#cars svg{width:100%;height:auto;overflow:visible}#cars button:nth-of-type(n+4) svg{width:calc(66.67% + 2px);margin-inline:auto}
 #cars button::before,#cars button::after{content:"";position:absolute;left:0;right:0;background:var(--c);transition:opacity .25s,transform .3s}
 #cars button::before{top:0;bottom:0;z-index:-1;border-radius:12px 12px 0 0;opacity:.17}[data-mode=night] #cars button::before{opacity:.34}
 #cars button::after{bottom:-5px;height:6px;border-radius:0 0 4px 4px}
@@ -44,7 +48,7 @@ svg{display:block}
 @keyframes pull{from{transform:translateX(-34px) scale(.86)}}@keyframes spin{from{transform:rotate(-400deg)}}@keyframes rock{40%{transform:translateY(-1.5px) rotate(-.7deg)}75%{transform:translateY(.5px) rotate(.3deg)}}
 #cars .car{transform-origin:57px 50px}
 #cars.in svg{animation:arrive 1.15s cubic-bezier(.12,.8,.25,1) backwards}#cars.in .whl{animation:wheels 1.15s cubic-bezier(.12,.8,.25,1) backwards}#cars.in .car{animation:rock .5s .85s ease-out}#cars.in button::before,#cars.in button::after{animation:lit .5s 1s backwards}
-#cars.in button:nth-of-type(2) :is(svg,.whl){animation-delay:.14s}#cars.in button:nth-of-type(1) :is(svg,.whl){animation-delay:.28s}@keyframes arrive{from{transform:translateX(-420px) scale(.9)}}@keyframes wheels{from{transform:rotate(-1500deg)}}@keyframes lit{from{opacity:0}}
+#cars.in button:nth-of-type(n+4) :is(svg,.whl){animation-delay:.4s}#cars.in button:nth-of-type(2) :is(svg,.whl){animation-delay:.14s}#cars.in button:nth-of-type(1) :is(svg,.whl){animation-delay:.28s}@keyframes arrive{from{transform:translateX(-420px) scale(.9)}}@keyframes wheels{from{transform:rotate(-1500deg)}}@keyframes lit{from{opacity:0}}
 #find{display:flex;align-items:center;gap:10px;height:48px;margin:12px 12px 4px;padding:0 14px;border-radius:12px;background:var(--soft);color:var(--mute);flex:none}
 #find svg{width:20px;height:20px;flex:none}#find:focus-within{outline:2px solid var(--go)}
 #q{flex:1;height:48px;border:0;background:none;font-size:16px;color:var(--ink);outline:0;-webkit-appearance:none;appearance:none}#q::-webkit-search-cancel-button{display:none}
@@ -59,7 +63,7 @@ svg{display:block}
 #hits li.no{color:var(--mute);cursor:default;background:none}
 
 .b{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:var(--c);color:var(--t);font:600 14px/1 Barlow,sans-serif;flex:none;white-space:nowrap}
-.b.sq,.b.ct{border-radius:6px}.b.ct{min-width:52px;font-weight:500;font-size:13px}.b.s.ct{min-width:0}.b.s{min-width:20px;height:20px;font-size:12px;border-radius:10px;padding:0 4px}.b.s.sq,.b.s.ct{border-radius:4px}
+.b.sq,.b.ct{border-radius:6px}.b.bo{padding:0 4px}.b.bo svg{width:18px;height:18px;fill:currentColor;overflow:visible}.b.s.bo svg{width:13px;height:13px}.b.ct{min-width:52px;font-weight:500;font-size:13px}.b.s.ct{min-width:0}.b.s{min-width:20px;height:20px;font-size:12px;border-radius:10px;padding:0 4px}.b.s.sq,.b.s.ct{border-radius:4px}
 .bs{display:flex;gap:3px}
 
 .hd{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:2px;padding:10px 12px 6px 8px;flex:none}
@@ -82,7 +86,7 @@ svg{display:block}
 .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:2px}.foot .src{margin:0}.foot button{min-height:44px;font-size:14px;color:var(--mute);white-space:nowrap}.foot button::after{content:" ›"}.foot button:hover{color:var(--ink)}
 .note{--k:#8a979d;display:block;width:100%;border-radius:10px;padding:10px 12px 10px 15px;margin:6px 0;background:linear-gradient(var(--k),var(--k)) 0 0/5px 100% no-repeat,color-mix(in srgb,var(--k) 13%,var(--bg))}.note.stopped{--k:#d9322b}.note.delay{--k:#e8940f}.note b{font-weight:500;overflow-wrap:anywhere}.note small{display:block;color:var(--mute);font-size:14px;margin-top:3px;overflow-wrap:anywhere}
 .note.line{display:flex;align-items:center;gap:8px;min-height:44px;padding-top:6px;padding-bottom:6px;margin:8px 0 2px}.note.line b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.note.line i{font-style:normal;color:var(--mute)}
-.mute a{color:inherit}.note.night,.note.trip:not(.delay){--k:#5b6fd6}.ok{margin-top:14px;font-weight:500}.big{font-size:17px;font-weight:500;line-height:1.3}.mine{display:flex;align-items:center;gap:4px}.mine b{flex:1;font-weight:400}.mine button{min-height:44px;padding:0 10px;color:var(--mute)}.mine button:hover{color:var(--ink)}
+.mute a{color:inherit}.note.night,.note.trip:not(.delay){--k:#5b6fd6}.ok{margin-top:14px;font-weight:500}.big{font-size:17px;font-weight:500;line-height:1.3}.mine{display:flex;align-items:center;gap:4px}.mine.kv{justify-content:space-between;min-height:36px}.facts{display:flex;gap:26px;margin:14px 0 2px}.facts small{display:block;color:var(--mute);font-size:14px;line-height:1.3}.facts b{font-weight:500;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.mine b{flex:1;font-weight:400}.mine button{min-height:44px;padding:0 10px;color:var(--mute)}.mine button:hover{color:var(--ink)}
 .dep{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;min-height:46px;padding:4px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:10px}
 .dep .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}.dep small{color:var(--mute);font-size:14px;display:block}
 .dep .m{font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}.m b{font-weight:500}
@@ -152,5 +156,10 @@ button.dep:hover,.row:hover{background:var(--soft)}
   #toast{bottom:calc(16px + var(--sheet,170px) + var(--keys,0px))}
   #load{inset:0 0 var(--sheet,170px)}
 }
+/* On a phone the buttons are one row that slides sideways, with exactly three in view. */
+@media(max-width:820px){#cars{display:flex;gap:4px;overflow:auto hidden;scroll-snap-type:x mandatory;scroll-padding-inline:10px;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x}#cars::-webkit-scrollbar{display:none}
+#cars button{flex:0 0 calc((100% - 8px)/3);scroll-snap-align:start;touch-action:pan-x}#cars button:nth-of-type(n+4) svg{width:100%}#cars .way{left:-3px!important;right:-3px!important}#cars button:nth-of-type(1) .way{left:-12px!important}#cars button:nth-of-type(5) .way{right:-12px!important}
+#cars{--l:0px;--r:0px;-webkit-mask:linear-gradient(90deg,#0003,#000 var(--l),#000 calc(100% - var(--r)),#0003);mask:linear-gradient(90deg,#0003,#000 var(--l),#000 calc(100% - var(--r)),#0003)}#cars.ml{--l:26px}#cars.mr{--r:26px}}
+.tail{width:26px;height:26px;border-radius:13px;background:var(--c);flex:none;display:inline-block;position:relative}.tail::after{content:"";position:absolute;inset:5px;background:#fff;clip-path:polygon(50% 0,60% 12%,60% 38%,100% 62%,100% 72%,60% 60%,58% 84%,72% 94%,72% 100%,50% 95%,28% 100%,28% 94%,42% 84%,40% 60%,0 72%,0 62%,40% 38%,40% 12%)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:820px){.seg.slide{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-18px;padding-inline:18px}.seg.slide::-webkit-scrollbar{display:none}.seg.slide button{flex:none}}
