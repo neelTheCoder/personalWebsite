@@ -32,7 +32,7 @@ export function decode(net) {
   return net;
 }
 
-/** Position on a shape at a distance: writes x, z, h, heading (dx, dz), slope and tunnel flag into o. */
+/** Position on a shape at a distance: writes x, z, h, heading (dx, dz), slope and tunnel flag into o. `deep` goes from 0 to 1 where the line runs into a hill. */
 export function along(s, d, o) {
   const D = s.D; let a = 0, b = s.n - 1;
   if (d <= 0) b = 1; else if (d >= s.len) a = s.n - 2;
@@ -40,7 +40,7 @@ export function along(s, d, o) {
   const L = D[b] - D[a] || 1, u = (d - D[a]) / L;
   o.x = s.X[a] + (s.X[b] - s.X[a]) * u; o.z = s.Z[a] + (s.Z[b] - s.Z[a]) * u; o.h = s.H[a] + (s.H[b] - s.H[a]) * u;
   o.dx = (s.X[b] - s.X[a]) / L; o.dz = (s.Z[b] - s.Z[a]) / L; o.dh = (s.H[b] - s.H[a]) / L;
-  o.tunnel = s.u ? s.u[u < .5 ? a : b] === '1' : false;
+  o.tunnel = s.u ? s.u[u < .5 ? a : b] !== '0' : false; o.deep = s.u ? (s.u[a] === '2' ? 1 - u : 0) + (s.u[b] === '2' ? u : 0) : 0;
   return o;
 }
 
